@@ -42,8 +42,8 @@ export function Metric({label,value,icon:Icon,tone='blue',trend,caption='dari bu
 export function Panel({title,icon:Icon,action,children,className=''}){
  return <section className={`ow-panel ${className}`}><header className="ow-panel-head"><h2>{Icon&&<Icon size={24}/>}<span>{title}</span></h2>{action}</header>{children}</section>;
 }
-export function SearchField({label='Cari',placeholder='Cari...',value,onChange,disabled=false}){
- return <label className="ow-search"><Search size={18}/><input aria-label={label} value={value} onChange={onChange} placeholder={placeholder} disabled={disabled}/></label>;
+export function SearchField({label='Cari',placeholder='Cari...',value,onChange,readOnly=false}){
+ return <label className="ow-search"><Search size={18}/><input aria-label={label} value={value} onChange={onChange} placeholder={placeholder} readOnly={readOnly}/></label>;
 }
 export function Avatar({name,id=0,large=false}){return <span className={`ow-avatar ow-avatar--${id%6} ${large?'is-large':''}`}>{initials(name)}</span>;}
 export function Category({value}){return <span className={`ow-category ${value==='Member'?'is-member':''}`}>{value}</span>;}
