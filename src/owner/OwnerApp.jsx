@@ -206,8 +206,8 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
  else if(page==='dashboard')content=<OwnerDashboard navigate={navigate} corrections={corrections} expenses={expenses} receipts={receipts}/>;
  else if(page==='pelanggan')content=<OwnerCustomers customers={customers} setCustomers={setCustomers} receipts={receipts} notify={notify} initialQuery={intent}/>;
  else if(page==='riwayat-nota')content=<OwnerReceipts receipts={receipts} setReceipts={setReceipts} activities={activities} setActivities={setActivities} settings={settings} currentUser={currentUser} demo={demoMode} notify={notify} initialQuery={intent}/>;
- else if(page==='karyawan')content=<OwnerEmployees employees={employees} setEmployees={setEmployees} activity={accountActivity} setActivity={setAccountActivity} notify={notify} initialQuery={intent}/>;
- else if(page==='layanan-harga')content=<OwnerServices services={services} setServices={setServices} history={priceHistory} setHistory={setPriceHistory} notify={notify} initialQuery={intent}/>;
+ else if(page==='karyawan')content=<OwnerEmployees employees={employees} setEmployees={setEmployees} activity={accountActivity} setActivity={setAccountActivity} receipts={receipts} notify={notify} initialQuery={intent}/>;
+ else if(page==='layanan-harga')content=<OwnerServices services={services} setServices={setServices} history={priceHistory} setHistory={setPriceHistory} receipts={receipts} notify={notify} initialQuery={intent}/>;
  else if(page==='koreksi-transaksi')content=<OwnerCorrections corrections={corrections} setCorrections={setCorrections} receipts={receipts} setReceipts={setReceipts} services={services} notify={notify} initialQuery={intent}/>;
  else if(page==='pengeluaran')content=<OwnerExpenses expenses={expenses} setExpenses={setExpenses} notify={notify} initialQuery={intent}/>;
  else if(page==='analytics'||page==='laporan-keuangan')content=<OwnerReports key={page} receipts={receipts} expenses={expenses} customers={customers} services={services} notify={notify} initialTab={page==='analytics'?'analytics':'summary'}/>;

@@ -146,7 +146,8 @@
 .ref-cashier-page .customer-row>div:last-child{display:block}
 .ref-cashier-page .cart-table th:first-child,.ref-cashier-page .cart-table td:first-child{display:table-cell}
 
-.ref-weight-notes-row{display:grid;grid-template-columns:1fr 1.1fr 1.5fr auto;align-items:end;gap:12px;margin-top:18px}
+.ref-weight-notes-row{display:grid;grid-template-columns:1fr 1.6fr auto;align-items:end;gap:12px;margin-top:18px}
+@media(max-width:640px){.ref-weight-notes-row{grid-template-columns:1fr}.ref-weight-notes-row>.primary.small{grid-column:1}}
 .ref-cashier-perfume{min-width:0}
 .ref-cashier-perfume select{height:57px;font-size:11px;padding:0 8px;border:1px solid #dfe6f2;border-radius:6px;background:#fbfcff;color:#111;width:100%}
 

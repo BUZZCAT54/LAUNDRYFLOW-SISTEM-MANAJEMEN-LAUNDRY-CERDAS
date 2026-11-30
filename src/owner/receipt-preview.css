@@ -16,6 +16,7 @@
 .receipt-document-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 10px}
 .receipt-document-heading>span:first-child{font-size:9px;font-weight:700;letter-spacing:1px;color:#68758a}
 .receipt-document-paid{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#187543;background:#edf8f0;border:1px solid #d7efdf;border-radius:5px;padding:2px 6px;font-size:10px;white-space:nowrap}
+.receipt-document-paid.is-unpaid{color:#c2410c;background:#fff7ed;border-color:#fed7aa}
 .receipt-document dl{margin:0}
 .receipt-document dl>div{display:flex;justify-content:space-between;gap:12px;margin:6px 0}
 .receipt-document dt{color:#66748a;flex:none;font-size:10px}

@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowUpRight,Check,Download,FileText,Printer} from 'lucide-react';
+import {ArrowUpRight,Check,Clock,Download,FileText,Printer} from 'lucide-react';
 import {Button,EmptyState} from './ui';
 import {dateLabel,money} from './mockData';
 import './receipt-preview.css';
@@ -16,7 +16,8 @@ export function ReceiptPaper({receipt,settings}){
  const change = Math.max(0, paid - total);
  const rawWeight = receipt.weight ?? (receipt.items && receipt.items[0]?.quantity) ?? 1;
  const weight = Number(rawWeight) || 0;
- return <article className="receipt-document" aria-label={`Nota ${receipt.number || ''}`}>
+  const isUnpaid = receipt.payment_status === 'unpaid' || receipt.method === 'Bayar Nanti';
+  return <article className="receipt-document" aria-label={`Nota ${receipt.number || ''}`}>
   <header className="receipt-document-brand">
    <div className="receipt-document-logo">{logo&&<img src={logo} alt=""/>}<b>{storeName.toUpperCase()}</b></div>
    <div className="receipt-document-brand-info">
@@ -24,7 +25,7 @@ export function ReceiptPaper({receipt,settings}){
     {prefs.showPhone!==false&&profile.phone&&<small>{`Telp.\u00a0${profile.phone}`}</small>}
    </div>
   </header>
-  <div className="receipt-document-heading"><span>NOTA PEMBAYARAN</span><span className="receipt-document-paid"><Check size={12} aria-hidden="true"/>{receipt.payment_status === 'unpaid' ? 'Belum Lunas' : 'Lunas'}</span></div>
+  <div className="receipt-document-heading"><span>NOTA PEMBAYARAN</span><span className={`receipt-document-paid${isUnpaid?' is-unpaid':''}`}>{isUnpaid?<Clock size={12} aria-hidden="true"/>:<Check size={12} aria-hidden="true"/>}{isUnpaid?'Belum Lunas':'Lunas'}</span></div>
   <dl className="receipt-document-meta">
    <div><dt>Nomor nota</dt><dd>{receipt.number || '-'}</dd></div>
    <div><dt>Tanggal</dt><dd>{dateLabel(receipt.date)} <span>· {receipt.time || ''}</span></dd></div>

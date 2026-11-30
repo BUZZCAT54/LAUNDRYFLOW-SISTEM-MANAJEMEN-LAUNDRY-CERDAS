@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {ArrowRight,BadgeCheck,CalendarDays,ChartNoAxesColumnIncreasing,ChevronRight,ClipboardList,FilePenLine,FileText,HandCoins,Receipt,Shirt,UsersRound,Wallet,WalletCards,Zap} from 'lucide-react';
 import {Button,Modal} from './ui';
-import {Metric,PageBanner,Panel,PrototypeFooter} from './OwnerComponents';
+import {Metric,PageBanner,Panel,PrototypeFooter,buildDateSeries,buildHourlySeries} from './OwnerComponents';
 import {dateLabel,money} from './mockData';
 
 const collectedAmount=r=>(r.payment_status==='unpaid'||r.method==='Bayar Nanti')?0:Number(r.total??r.amount??0);
@@ -21,7 +21,7 @@ function OrderStatus({values,total}){
  const labels=['Selesai','Diproses','Diterima','Diambil'],colors=['#4dcc69','#ffd84c','#2775ff','#a344fa'];
  let angle=0;const segments=values.map((n,i)=>{const start=angle;angle+=total?n/total*100:0;return `${colors[i]} ${start}% ${angle}%`;});
  const activePct=active!=null&&total?Math.round(values[active]/total*100):0;
- return <Panel title="Status Pesanan" icon={BadgeCheck} className="ow-status-panel"><div className="ow-status-body"><div className="ow-donut" role="img" aria-label={labels.map((label,i)=>`${label} ${values[i]}`).join(', ')}><i className="chart-ring" aria-hidden="true" key={values.join('-')} style={{background:total?`conic-gradient(${segments.join(',')})`:'#edf2fb'}}/><div><strong>{active==null?total:`${values[active]} (${activePct}%)`}</strong><small>{active==null?'Total':labels[active]}</small></div></div><ul>{labels.map((label,i)=>{const pct=total?Math.round(values[i]/total*100):0;return <li key={label}><button type="button" className={'ow-status-btn'+(active===i?' is-active':'')} onMouseEnter={()=>setActive(i)} onMouseLeave={()=>setActive(null)} onFocus={()=>setActive(i)} onBlur={()=>setActive(null)} onClick={()=>setActive(active===i?null:i)}><i style={{background:colors[i]}}/><span>{label}</span><b>{values[i]}</b><small>{pct}%</small></button></li>;})}</ul></div></Panel>;
+ return <Panel title="Status Pesanan" icon={BadgeCheck} className="ow-status-panel"><div className="ow-status-body"><div className="ow-donut" role="img" aria-label={labels.map((label,i)=>`${label} ${values[i]}`).join(', ')}><i className="chart-ring" aria-hidden="true" key={values.join('-')} style={{background:total?`conic-gradient(${segments.join(',')})`:'#edf2fb'}}/><div><strong>{active==null?total:values[active]}</strong><small>{active==null?'Total':`${labels[active]} (${activePct}%)`}</small></div></div><ul>{labels.map((label,i)=>{const pct=total?Math.round(values[i]/total*100):0;return <li key={label}><button type="button" className={'ow-status-btn'+(active===i?' is-active':'')} onMouseEnter={()=>setActive(i)} onMouseLeave={()=>setActive(null)} onFocus={()=>setActive(i)} onBlur={()=>setActive(null)} onClick={()=>setActive(active===i?null:i)}><i style={{background:colors[i]}}/><span>{label}</span><b>{values[i]}</b><small>{pct}%</small></button></li>;})}</ul></div></Panel>;
 }
 
 function OperationalFocus({corrections,expenses,receipts,navigate}){
@@ -52,6 +52,10 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
  };
  const profit=stats.revenue-stats.expense,previousProfit=stats.previous.revenue-stats.previous.expense;
  const trend=(value,previous)=>previous?Math.round((value-previous)/previous*100):0;
+ const revSpark=period==='today'?buildHourlySeries(orders,r=>r.time,collectedAmount):buildDateSeries(range.from,range.to,orders,r=>r.date,collectedAmount);
+ const txSpark=period==='today'?buildHourlySeries(orders,r=>r.time):buildDateSeries(range.from,range.to,orders,r=>r.date);
+ const expSpark=period==='today'?buildHourlySeries(costs,()=>'12',r=>Number(r.amount||0)):buildDateSeries(range.from,range.to,costs,r=>r.date,r=>Number(r.amount||0));
+ const profitSpark={values:revSpark.values.map((v,i)=>v-(expSpark.values[i]||0)),labels:revSpark.labels};
  const days=range.days.map(date=>{
   const dayOrders=receipts.filter(r=>r.date===date);
   const dayCosts=expenses.filter(r=>r.date===date);
@@ -62,10 +66,10 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
   <PageBanner kind="dashboard" title="Dashboard Owner" description="Pantau kondisi usaha Syaqil Laundry dalam satu tampilan."/>
   <div className="ow-metrics-context"><span>Ringkasan usaha <b>· Live Database</b></span><select aria-label="Periode ringkasan usaha" value={period} onChange={e=>setPeriod(e.target.value)}><option value="month">Bulan ini</option><option value="week">7 hari terakhir</option><option value="today">Hari ini</option></select></div>
   <div className="ow-metrics">
-   <Metric label="Total Pendapatan" value={money(stats.revenue)} icon={HandCoins} trend={trend(stats.revenue,stats.previous.revenue)} caption="dari periode sebelumnya"/>
-   <Metric label="Total Transaksi" value={stats.transactions} icon={ClipboardList} tone="green" trend={trend(stats.transactions,stats.previous.transactions)} caption="dari periode sebelumnya"/>
-   <Metric label={period==='month'?'Pengeluaran Bulan Ini':'Total Pengeluaran'} value={money(stats.expense)} icon={Wallet} tone="orange" trend={trend(stats.expense,stats.previous.expense)} caption="dari periode sebelumnya"/>
-   <Metric label="Laba Bersih" value={money(profit)} icon={ChartNoAxesColumnIncreasing} tone="purple" trend={trend(profit,previousProfit)} caption="dari periode sebelumnya"/>
+   <Metric label="Total Pendapatan" value={money(stats.revenue)} icon={HandCoins} trend={trend(stats.revenue,stats.previous.revenue)} caption="dari periode sebelumnya" values={revSpark.values} labels={revSpark.labels} format={money}/>
+   <Metric label="Total Transaksi" value={stats.transactions} icon={ClipboardList} tone="green" trend={trend(stats.transactions,stats.previous.transactions)} caption="dari periode sebelumnya" values={txSpark.values} labels={txSpark.labels}/>
+   <Metric label={period==='month'?'Pengeluaran Bulan Ini':'Total Pengeluaran'} value={money(stats.expense)} icon={Wallet} tone="orange" trend={trend(stats.expense,stats.previous.expense)} caption="dari periode sebelumnya" values={expSpark.values} labels={expSpark.labels} format={money}/>
+   <Metric label="Laba Bersih" value={money(profit)} icon={ChartNoAxesColumnIncreasing} tone="purple" trend={trend(profit,previousProfit)} caption="dari periode sebelumnya" values={profitSpark.values} labels={profitSpark.labels} format={money}/>
   </div>
   <div className="ow-dashboard-charts">
    <div className="ow-dashboard-actions"><Panel title="Aksi Cepat" icon={Zap}><div className="ow-quick-grid">{[

@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Users, Star, Search, Plus, Download, Upload, MoreVertical, Pencil, Phone, CalendarDays, ReceiptText, ShoppingCart, FileText, Copy, Check, ChevronRight, ArrowRight} from 'lucide-react';
 import {api, rupiah, localPhone, dateText, quantity} from './lib';
 import {isUnpaid, paymentLabel} from './payment';
@@ -106,8 +106,9 @@ function ImportCustomers({customers, onCustomer, onClose}) {
  </Modal>;
 }
 
-export default function ReferenceCustomers({data, onCustomer, onSelect, go}) {
- const [search, setSearch] = useState(''), [sort, setSort] = useState('latest'), [page, setPage] = useState(1);
+export default function ReferenceCustomers({data, onCustomer, onSelect, go, initialQuery=''}) {
+ const [search, setSearch] = useState(initialQuery), [sort, setSort] = useState('latest'), [page, setPage] = useState(1);
+ useEffect(() => { setSearch(initialQuery); setPage(1); }, [initialQuery]);
  const [selectedId, setSelectedId] = useState(null), [tab, setTab] = useState(tabs[0]), [checked, setChecked] = useState(new Set());
  const [add, setAdd] = useState(false), [edit, setEdit] = useState(null), [importing, setImporting] = useState(false), [copied, setCopied] = useState(false), [feedback, setFeedback] = useState('');
  const customers = useMemo(() => summaries(data.customers, data.orders), [data.customers, data.orders]);
