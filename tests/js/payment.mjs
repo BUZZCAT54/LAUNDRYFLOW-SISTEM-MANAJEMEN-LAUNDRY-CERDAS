@@ -10,6 +10,7 @@ const settled={...pending,method:'cash',paid:30000};
 assert.equal(paymentLabel(settled),'Lunas');
 assert.equal(collectedTotal(settled),25000);
 assert.equal(isUnpaid({...pending,method:'cash',paid:1000}),true);
+assert.equal(isUnpaid({method:'cash',paid:0,total:0,payment_status:'unpaid'}),true);
 const report=aggregateReport({orders:[pending,settled],customers:[],services:[]},'2026-10-14','2026-10-14');
 assert.equal(report.count,2);
 assert.equal(report.revenue,25000);

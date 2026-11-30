@@ -22,11 +22,13 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
  const current=Math.min(page,Math.max(1,Math.ceil(filtered.length/8))),visible=filtered.slice((current-1)*8,current*8),selected=filtered.find(row=>row.id===selectedId)||visible[0];
  const todayReceipts=receipts.filter(row=>row.date===todayStr),todayCount=todayReceipts.length,monthReceipts=receipts.filter(row=>(row.date||'').startsWith(monthPrefix));
+ const isCollected=r=>r.payment_status!=='unpaid'&&r.method!=='Bayar Nanti';
+ const collectedMonthReceipts=monthReceipts.filter(isCollected);
  const totalReprints=receipts.reduce((sum,row)=>sum+Number(row.reprint_count||0),0);
  const monthEnd=new Date(Date.UTC(Number(monthPrefix.slice(0,4)),Number(monthPrefix.slice(5,7)),0)).toISOString().slice(0,10);
  const todaySpark=buildHourlySeries(todayReceipts,r=>r.time);
  const monthCountSpark=buildDateSeries(monthPrefix+'-01',monthEnd,monthReceipts,r=>r.date);
- const monthRevSpark=buildDateSeries(monthPrefix+'-01',monthEnd,monthReceipts,r=>r.date,r=>Number(r.total??r.amount??0));
+ const monthRevSpark=buildDateSeries(monthPrefix+'-01',monthEnd,collectedMonthReceipts,r=>r.date,r=>Number(r.total??r.amount??0));
  const reprintDates=receipts.map(r=>r.date).filter(Boolean).sort();
  const reprintSpark=buildDateSeries(reprintDates[0]||monthPrefix+'-01',reprintDates.at(-1)||todayStr,receipts,r=>r.date,r=>Number(r.reprint_count||0));
  const actorName=currentUser?.name||'Owner';
@@ -78,7 +80,7 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
    <Metric label="Nota Hari Ini" value={todayCount} icon={FileText} detail="hari ini" values={todaySpark.values} labels={todaySpark.labels}/>
    <Metric label="Nota Bulan Ini" value={monthReceipts.length} icon={CalendarDays} tone="green" detail="bulan ini" values={monthCountSpark.values} labels={monthCountSpark.labels}/>
    <Metric label="Cetak Ulang" value={totalReprints} icon={Printer} tone="purple" detail="kali dicetak" values={reprintSpark.values} labels={reprintSpark.labels}/>
-   <Metric label="Pendapatan Bulan Ini" value={money(monthReceipts.reduce((sum,row)=>sum+Number(row.total??row.amount??0),0))} icon={HandCoins} tone="orange" detail="tercatat" values={monthRevSpark.values} labels={monthRevSpark.labels} format={money}/>
+   <Metric label="Pendapatan Bulan Ini" value={money(collectedMonthReceipts.reduce((sum,row)=>sum+Number(row.total??row.amount??0),0))} icon={HandCoins} tone="orange" detail="nota lunas" values={monthRevSpark.values} labels={monthRevSpark.labels} format={money}/>
   </div>
   <div className="ow-receipt-workspace">
    <div className="ow-receipt-records">

@@ -30,9 +30,9 @@
 .orders-search input::placeholder{color:#65769e}
 .orders-search:focus-within,.orders-select:focus-within{border-color:var(--orders-blue);box-shadow:0 0 0 2px #034bff12}
 .cashier-orders-page .orders-table-wrap{border-color:var(--orders-border);border-radius:13px}
-.cashier-orders-page .orders-table{font-size:10px;min-width:745px}
-.cashier-orders-page .orders-table th{height:45px;padding:0 8px;color:#172043;background:#f2f4fa;font-size:10px;font-weight:600}
-.cashier-orders-page .orders-table td{height:68px;padding:8px;border-top:1px solid #e3eafa;color:var(--orders-muted)}
+.cashier-orders-page .orders-table{font-size:10px;min-width:640px}
+.cashier-orders-page .orders-table th{height:45px;padding:0 4px;color:#172043;background:#f2f4fa;font-size:10px;font-weight:600}
+.cashier-orders-page .orders-table td{height:68px;padding:8px 4px;border-top:1px solid #e3eafa;color:var(--orders-muted)}
 .cashier-orders-page .orders-table th:first-child,.cashier-orders-page .orders-table td:first-child{padding-left:12px}
 .cashier-orders-page .orders-table td:nth-child(4){color:#172043}
 .cashier-orders-page .orders-table .ref-service-name{font-size:10px;gap:8px;color:#172043}
