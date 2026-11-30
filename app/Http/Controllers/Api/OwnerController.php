@@ -827,7 +827,7 @@ class OwnerController extends Controller
 
         if (isset($settings['qris_image']) && $settings['qris_image'] !== '' && $settings['qris_image'] !== null) {
             $qris = (string)$settings['qris_image'];
-            if (strlen($qris) > 2500000 || !preg_match('/^(data:image\/(png|jpeg|jpg|webp);base64,|https?:\/\/|\/)/i', $qris)) {
+            if (strlen($qris) > 2850000 || !preg_match('/^(data:image\/(png|jpeg|jpg|webp);base64,|https?:\/\/|\/)/i', $qris)) {
                 return response()->json(['error' => 'Gambar QRIS harus berupa PNG/JPG/WebP yang valid (maks. 2 MB).'], 422);
             }
         }
