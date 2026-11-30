@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {ArrowRight,BadgeCheck,CalendarDays,ChartNoAxesColumnIncreasing,ChevronRight,ClipboardList,FilePenLine,FileText,HandCoins,Receipt,Shirt,UsersRound,Wallet,WalletCards,Zap} from 'lucide-react';
 import {Button,Modal} from './ui';
-import {Metric,PageBanner,Panel,PrototypeFooter} from './OwnerComponents';
+import {Metric,PageBanner,Panel,PrototypeFooter,buildDateSeries,buildHourlySeries} from './OwnerComponents';
 import {dateLabel,money} from './mockData';
 
 const collectedAmount=r=>(r.payment_status==='unpaid'||r.method==='Bayar Nanti')?0:Number(r.total??r.amount??0);
@@ -52,6 +52,10 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
  };
  const profit=stats.revenue-stats.expense,previousProfit=stats.previous.revenue-stats.previous.expense;
  const trend=(value,previous)=>previous?Math.round((value-previous)/previous*100):0;
+ const revSpark=period==='today'?buildHourlySeries(orders,r=>r.time,collectedAmount):buildDateSeries(range.from,range.to,orders,r=>r.date,collectedAmount);
+ const txSpark=period==='today'?buildHourlySeries(orders,r=>r.time):buildDateSeries(range.from,range.to,orders,r=>r.date);
+ const expSpark=period==='today'?buildHourlySeries(costs,()=>'12',r=>Number(r.amount||0)):buildDateSeries(range.from,range.to,costs,r=>r.date,r=>Number(r.amount||0));
+ const profitSpark={values:revSpark.values.map((v,i)=>v-(expSpark.values[i]||0)),labels:revSpark.labels};
  const days=range.days.map(date=>{
   const dayOrders=receipts.filter(r=>r.date===date);
   const dayCosts=expenses.filter(r=>r.date===date);
@@ -62,10 +66,10 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
   <PageBanner kind="dashboard" title="Dashboard Owner" description="Pantau kondisi usaha Syaqil Laundry dalam satu tampilan."/>
   <div className="ow-metrics-context"><span>Ringkasan usaha <b>· Live Database</b></span><select aria-label="Periode ringkasan usaha" value={period} onChange={e=>setPeriod(e.target.value)}><option value="month">Bulan ini</option><option value="week">7 hari terakhir</option><option value="today">Hari ini</option></select></div>
   <div className="ow-metrics">
-   <Metric label="Total Pendapatan" value={money(stats.revenue)} icon={HandCoins} trend={trend(stats.revenue,stats.previous.revenue)} caption="dari periode sebelumnya"/>
-   <Metric label="Total Transaksi" value={stats.transactions} icon={ClipboardList} tone="green" trend={trend(stats.transactions,stats.previous.transactions)} caption="dari periode sebelumnya"/>
-   <Metric label={period==='month'?'Pengeluaran Bulan Ini':'Total Pengeluaran'} value={money(stats.expense)} icon={Wallet} tone="orange" trend={trend(stats.expense,stats.previous.expense)} caption="dari periode sebelumnya"/>
-   <Metric label="Laba Bersih" value={money(profit)} icon={ChartNoAxesColumnIncreasing} tone="purple" trend={trend(profit,previousProfit)} caption="dari periode sebelumnya"/>
+   <Metric label="Total Pendapatan" value={money(stats.revenue)} icon={HandCoins} trend={trend(stats.revenue,stats.previous.revenue)} caption="dari periode sebelumnya" values={revSpark.values} labels={revSpark.labels} format={money}/>
+   <Metric label="Total Transaksi" value={stats.transactions} icon={ClipboardList} tone="green" trend={trend(stats.transactions,stats.previous.transactions)} caption="dari periode sebelumnya" values={txSpark.values} labels={txSpark.labels}/>
+   <Metric label={period==='month'?'Pengeluaran Bulan Ini':'Total Pengeluaran'} value={money(stats.expense)} icon={Wallet} tone="orange" trend={trend(stats.expense,stats.previous.expense)} caption="dari periode sebelumnya" values={expSpark.values} labels={expSpark.labels} format={money}/>
+   <Metric label="Laba Bersih" value={money(profit)} icon={ChartNoAxesColumnIncreasing} tone="purple" trend={trend(profit,previousProfit)} caption="dari periode sebelumnya" values={profitSpark.values} labels={profitSpark.labels} format={money}/>
   </div>
   <div className="ow-dashboard-charts">
    <div className="ow-dashboard-actions"><Panel title="Aksi Cepat" icon={Zap}><div className="ow-quick-grid">{[

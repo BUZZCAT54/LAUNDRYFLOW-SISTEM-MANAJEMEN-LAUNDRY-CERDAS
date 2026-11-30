@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {CalendarDays,ChevronRight,Clock3,Download,Eye,FileText,HandCoins,MoreHorizontal,Plus,Printer,Search} from 'lucide-react';
 import {Button,EmptyState,Input,Modal,Select} from './ui';
-import {Metric,PageBanner,Pagination,Panel,PrototypeFooter} from './OwnerComponents';
+import {Metric,PageBanner,Pagination,Panel,PrototypeFooter,buildDateSeries,buildHourlySeries} from './OwnerComponents';
 import ReceiptPreview,{ReceiptPaper} from './ReceiptPreview';
 import {dateLabel,money} from './mockData';
 import {downloadReceipt} from '../../src/receiptPdf';
@@ -21,8 +21,14 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
   return text.includes(filters.search.trim().toLowerCase())&&(filters.method==='Semua'||row.method===filters.method)&&(filters.status==='Semua'||row.status===filters.status)&&(filters.period==='all'||filters.period==='today'&&row.date===todayStr||filters.period==='month'&&(row.date||'').startsWith(monthPrefix)||filters.period==='custom'&&(!filters.from||row.date>=filters.from)&&(!filters.to||row.date<=filters.to));
  }).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id-a.id);
  const current=Math.min(page,Math.max(1,Math.ceil(filtered.length/8))),visible=filtered.slice((current-1)*8,current*8),selected=filtered.find(row=>row.id===selectedId)||visible[0];
- const todayCount=receipts.filter(row=>row.date===todayStr).length,monthReceipts=receipts.filter(row=>(row.date||'').startsWith(monthPrefix));
+ const todayReceipts=receipts.filter(row=>row.date===todayStr),todayCount=todayReceipts.length,monthReceipts=receipts.filter(row=>(row.date||'').startsWith(monthPrefix));
  const totalReprints=receipts.reduce((sum,row)=>sum+Number(row.reprint_count||0),0);
+ const monthEnd=new Date(Date.UTC(Number(monthPrefix.slice(0,4)),Number(monthPrefix.slice(5,7)),0)).toISOString().slice(0,10);
+ const todaySpark=buildHourlySeries(todayReceipts,r=>r.time);
+ const monthCountSpark=buildDateSeries(monthPrefix+'-01',monthEnd,monthReceipts,r=>r.date);
+ const monthRevSpark=buildDateSeries(monthPrefix+'-01',monthEnd,monthReceipts,r=>r.date,r=>Number(r.total??r.amount??0));
+ const reprintDates=receipts.map(r=>r.date).filter(Boolean).sort();
+ const reprintSpark=buildDateSeries(reprintDates[0]||monthPrefix+'-01',reprintDates.at(-1)||todayStr,receipts,r=>r.date,r=>Number(r.reprint_count||0));
  const actorName=currentUser?.name||'Owner';
  function apply(event){event.preventDefault();if(draft.period==='custom'&&draft.from&&draft.to&&draft.from>draft.to){setError('Tanggal akhir harus sama dengan atau setelah tanggal awal.');return;}setError('');setFilters({...draft});setPage(1);}
  function recordLocal(type,receipt){setActivities(rows=>[{id:`local-${Date.now()}`,type,number:receipt.number,actor:actorName,date:new Date().toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})},...rows]);}
@@ -69,10 +75,10 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
   </form>
   {error&&<p className="ow-error" role="alert">{error}</p>}
   <div className="ow-metrics">
-   <Metric label="Nota Hari Ini" value={todayCount} icon={FileText} detail="hari ini"/>
-   <Metric label="Nota Bulan Ini" value={monthReceipts.length} icon={CalendarDays} tone="green" detail="bulan ini"/>
-   <Metric label="Cetak Ulang" value={totalReprints} icon={Printer} tone="purple" detail="kali dicetak"/>
-   <Metric label="Pendapatan Bulan Ini" value={money(monthReceipts.reduce((sum,row)=>sum+Number(row.total??row.amount??0),0))} icon={HandCoins} tone="orange" detail="tercatat"/>
+   <Metric label="Nota Hari Ini" value={todayCount} icon={FileText} detail="hari ini" values={todaySpark.values} labels={todaySpark.labels}/>
+   <Metric label="Nota Bulan Ini" value={monthReceipts.length} icon={CalendarDays} tone="green" detail="bulan ini" values={monthCountSpark.values} labels={monthCountSpark.labels}/>
+   <Metric label="Cetak Ulang" value={totalReprints} icon={Printer} tone="purple" detail="kali dicetak" values={reprintSpark.values} labels={reprintSpark.labels}/>
+   <Metric label="Pendapatan Bulan Ini" value={money(monthReceipts.reduce((sum,row)=>sum+Number(row.total??row.amount??0),0))} icon={HandCoins} tone="orange" detail="tercatat" values={monthRevSpark.values} labels={monthRevSpark.labels} format={money}/>
   </div>
   <div className="ow-receipt-workspace">
    <div className="ow-receipt-records">
