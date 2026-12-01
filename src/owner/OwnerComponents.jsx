@@ -1,4 +1,4 @@
-import React from 'react';
+import React,{useId} from 'react';
 import {ArrowDown,ArrowUp,ChevronLeft,ChevronRight,Search} from 'lucide-react';
 import {initials} from './mockData';
 
@@ -87,7 +87,8 @@ export function Panel({title,icon:Icon,action,children,className=''}){
  return <section className={`ow-panel ${className}`}><header className="ow-panel-head"><h2>{Icon&&<Icon size={24}/>}<span>{title}</span></h2>{action}</header>{children}</section>;
 }
 export function SearchField({label='Cari',placeholder='Cari...',value,onChange}){
- return <label className="ow-search"><Search size={18}/><input aria-label={label} value={value} onChange={onChange} placeholder={placeholder}/></label>;
+ const id=useId();
+ return <label className="ow-search" htmlFor={id}><Search size={18}/><input id={id} aria-label={label} value={value} onChange={onChange} placeholder={placeholder}/></label>;
 }
 export function Avatar({name,id=0,large=false}){return <span className={`ow-avatar ow-avatar--${id%6} ${large?'is-large':''}`}>{initials(name)}</span>;}
 export function Category({value}){return <span className={`ow-category ${value==='Member'?'is-member':''}`}>{value}</span>;}

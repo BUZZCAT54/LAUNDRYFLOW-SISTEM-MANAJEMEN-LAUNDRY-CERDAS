@@ -10,6 +10,8 @@ export default function UnifiedLogin({ settings, onLoginSuccess }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const allowQuickLogin = Boolean(settings?.demo) || (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname));
+
   async function handleSubmit(e, presetUser = '', presetPass = '') {
     if (e) e.preventDefault();
     const u = presetUser || username;
@@ -84,28 +86,30 @@ export default function UnifiedLogin({ settings, onLoginSuccess }) {
             </button>
           </form>
 
-          <div className="demo-login" style={{ marginTop: '22px' }}>
-            <span>Masuk Cepat:</span>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => handleSubmit(null, 'kasir', 'KasirSyaqil!2026')}
-              >
-                Kasir
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => handleSubmit(null, 'owner', 'OwnerSyaqil!2026')}
-              >
-                Owner
-              </button>
+          {allowQuickLogin && (
+            <div className="demo-login" style={{ marginTop: '22px' }}>
+              <span>Masuk Cepat (Lokal):</span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => handleSubmit(null, 'kasir', 'KasirSyaqil!2026')}
+                >
+                  Kasir
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => handleSubmit(null, 'owner', 'OwnerSyaqil!2026')}
+                >
+                  Owner
+                </button>
+              </div>
+              <small>Sistem secara otomatis mengarahkan ke dashboard sesuai role akun Anda.</small>
             </div>
-            <small>Sistem secara otomatis mengarahkan ke dashboard sesuai role akun Anda.</small>
-          </div>
+          )}
 
           <p className="login-help">
             Sistem terintegrasi Syaqil Laundry Ekspres • Single Origin Architecture
