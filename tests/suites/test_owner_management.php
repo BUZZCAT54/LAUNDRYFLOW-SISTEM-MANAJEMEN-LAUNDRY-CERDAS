@@ -274,21 +274,18 @@ if ($anyOrder) {
     assertTest('18. Pencatatan audit koreksi transaksi berhasil disimpan (SKIP: belum ada order)', true);
 }
 
-// TEST 19: Perbarui Pengaturan Usaha (QRIS, Profil, Rekening Bank)
+// TEST 19: Perbarui Pengaturan Usaha (Profil & QRIS)
 $setRes = callApp('/api/owner/settings', 'POST', [
     'settings' => [
         'name' => 'Syaqil Laundry Ekspres',
         'address' => 'Jl. Merdeka No. 45, Padang',
         'phone' => '081234567890',
-        'bank_name' => 'Bank Mandiri',
-        'bank_account' => '111-00-9988776-5',
-        'bank_holder' => 'Desi Gusrianita',
     ],
 ], $ownerCookies);
-$savedBank = $setRes['json']['settings']['bank_name'] ?? '';
+$savedName = $setRes['json']['settings']['name'] ?? '';
 assertTest(
-    '19. Pembaruan profil toko & rekening bank merchant berhasil disimpan (HTTP 200)',
-    $setRes['status'] === 200 && $savedBank === 'Bank Mandiri',
+    '19. Pembaruan profil toko berhasil disimpan (HTTP 200)',
+    $setRes['status'] === 200 && $savedName === 'Syaqil Laundry Ekspres',
     "Status: {$setRes['status']}"
 );
 

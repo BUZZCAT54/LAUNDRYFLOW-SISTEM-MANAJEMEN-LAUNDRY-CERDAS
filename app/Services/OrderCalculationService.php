@@ -7,7 +7,7 @@ use InvalidArgumentException;
 class OrderCalculationService
 {
     public const VALID_CATEGORIES = ['Kiloan', 'Kemeja', 'Celana', 'Jas', 'Bedcover', 'Sepatu'];
-    public const VALID_METHODS = ['cash', 'qris', 'transfer', 'later'];
+    public const VALID_METHODS = ['cash', 'qris', 'later'];
     public const STATUS_TRANSITIONS = [
         'Diterima' => 'Diproses',
         'Diproses' => 'Selesai',

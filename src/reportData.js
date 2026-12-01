@@ -16,7 +16,7 @@ export function aggregateReport(data,from,to){
  const days=new Map();
  for(let date=from;date<=to;date=offsetDay(date,1))days.set(date,{date,count:0,revenue:0,weight:0,customers:0});
  const services=new Map((data.services||[]).map(service=>[String(service.id),{name:service.name,count:0}]));
- const methods=new Map([['cash',0],['qris',0],['transfer',0],['later',0],['other',0]]);
+ const methods=new Map([['cash',0],['qris',0],['later',0],['other',0]]);
  const statuses=new Map(['Selesai','Diproses','Diterima','Diambil','Dibatalkan'].map(status=>[status,0]));
  let revenue=0,weight=0;
  for(const order of orders){

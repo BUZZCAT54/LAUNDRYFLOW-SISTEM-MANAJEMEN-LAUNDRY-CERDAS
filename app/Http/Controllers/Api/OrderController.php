@@ -116,9 +116,7 @@ class OrderController extends Controller
 
         $paymentMethod = (string)$request->input('method', '');
         $settings = BusinessSetting::allAsArray();
-        $configured = $paymentMethod === 'qris'
-            ? !empty($settings['qris_image'])
-            : (!empty($settings['bank_name']) && !empty($settings['bank_account']) && !empty($settings['bank_holder']));
+        $configured = $paymentMethod === 'qris' ? !empty($settings['qris_image']) : true;
 
         try {
             $payment = $this->calculationService->validatePayment(
@@ -363,6 +361,10 @@ class OrderController extends Controller
         $order = Order::find((int)$id);
         if (!$order) {
             return response()->json(['error' => 'Pesanan tidak ditemukan.'], 404);
+        }
+
+        if ($order->status === 'Dibatalkan' || str_contains((string)$order->notes, '[DIBATALKAN')) {
+            return response()->json(['error' => 'Pesanan yang dibatalkan tidak dapat dilunasi.'], 422);
         }
 
         if ($order->payment_status === 'paid' && $order->method !== 'later') {

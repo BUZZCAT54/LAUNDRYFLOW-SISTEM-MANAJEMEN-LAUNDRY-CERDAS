@@ -67,7 +67,7 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
   <form className="ow-receipt-filters" onSubmit={apply} noValidate>
    <Input label="Cari nota atau nama pelanggan" icon={Search} value={draft.search} placeholder="Masukkan nomor nota atau nama pelanggan..." onChange={e=>setDraft({...draft,search:e.target.value})}/>
    <Select label="Periode Tanggal" value={draft.period} onChange={e=>setDraft({...draft,period:e.target.value})} options={[{value:'all',label:'Semua tanggal'},{value:'today',label:'Hari ini'},{value:'month',label:'Bulan ini'},{value:'custom',label:'Pilih rentang tanggal'}]}/>
-   <Select label="Metode Pembayaran" value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value})} options={['Semua','Tunai','QRIS','Transfer','Bayar Nanti'].map(value=>({value,label:value}))}/>
+   <Select label="Metode Pembayaran" value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value})} options={['Semua','Tunai','QRIS','Bayar Nanti'].map(value=>({value,label:value}))}/>
    <Select label="Status Cucian" value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value})} options={['Semua',...Object.keys(RECEIPT_STATUS_CLASS)].map(value=>({value,label:value}))}/>
    <Button type="submit" icon={Plus}>Terapkan Filter</Button>
    {draft.period==='custom'&&<div className="ow-date-range">

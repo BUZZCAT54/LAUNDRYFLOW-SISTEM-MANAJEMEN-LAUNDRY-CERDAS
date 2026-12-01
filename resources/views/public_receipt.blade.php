@@ -134,6 +134,7 @@
         .status-diproses { background: var(--warning-light); color: #d97706; }
         .status-selesai { background: var(--success-light); color: var(--success); }
         .status-diambil { background: #f1f5f9; color: #475569; }
+        .status-dibatalkan { background: #fee2e2; color: #b91c1c; }
 
         .steps-bar {
             display: grid;
@@ -587,7 +588,7 @@
         <!-- Status Tracker -->
         @php
             $statuses = ['Diterima', 'Diproses', 'Selesai', 'Diambil'];
-            $currentIndex = array_search($order->status, $statuses);
+            $currentIndex = $order->status === 'Dibatalkan' ? -1 : array_search($order->status, $statuses);
             if ($currentIndex === false) $currentIndex = 0;
             $statusClass = 'status-' . strtolower($order->status);
         @endphp

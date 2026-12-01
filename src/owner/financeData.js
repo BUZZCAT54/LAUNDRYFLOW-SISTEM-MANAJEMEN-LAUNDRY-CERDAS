@@ -2,7 +2,7 @@ import {initialCustomers} from './mockData.js';
 
 export const FINANCE_TODAY='2026-10-06';
 export const categories=['Operasional','Karyawan','Peralatan','Lainnya'];
-export const paymentMethods=['Tunai','Transfer','E-Wallet','QRIS'];
+export const paymentMethods=['Tunai','E-Wallet','QRIS'];
 export const serviceNames=['Reguler','Ekspres 1 Hari','Ekspres Jam','Cuci + Setrika','Setrika Saja'];
 export const financeColors=['#2775ff','#91c5ff','#ffb53e','#ff8fa0','#64bc92'];
 export const monthNames=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -24,7 +24,7 @@ function makeMonth(month){
   const i=rows.length,day=1+(i*7+Math.floor(i/31))%days,customerIndex=i<96?customerCounts.reduce((a,n,k)=>a.index<0&&i<a.sum+n?{index:k,sum:a.sum+n}:{index:a.index,sum:a.sum+n},{index:-1,sum:0}).index:5+i-96;
   const date=`2026-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   const amount=Math.floor(revenues[s]/counts[s])+(j<revenues[s]%counts[s]?1:0);
-  const method=[...Array(8).fill('Tunai'),...Array(6).fill('Transfer'),...Array(4).fill('E-Wallet'),...Array(2).fill('QRIS')][(i*7)%20];
+  const method=[...Array(10).fill('Tunai'),...Array(6).fill('E-Wallet'),...Array(4).fill('QRIS')][(i*7)%20];
   rows.push({id:`FIN-${month}-${i+1}`,number:`DM-${date.replaceAll('-','')}-${String(i+1).padStart(3,'0')}`,date,hour:[8,10,11,12,12,13,13,14,14,15,15,16,17,18,20][(i*3+day)%15],service:serviceNames[s],customer:financeCustomers[customerIndex],employee:['Ari Pratama','Rina Wulandari','Nadia Putri','Ucok Saputra','Siska Melani'][i%5],method,amount});
  }
  return rows;
@@ -72,7 +72,7 @@ export function grouped(rows,key,ordered){
 }
 export function serviceOverview(rows){return [...rows.slice(0,3),{label:'Lainnya',count:rows.slice(3).reduce((n,r)=>n+r.count,0),total:rows.slice(3).reduce((n,r)=>n+r.total,0)}];}
 export function dailySummary(rows){
- const groups=new Map();for(const row of rows){if(!groups.has(row.date))groups.set(row.date,{date:row.date,count:0,total:0,...Object.fromEntries(paymentMethods.map(m=>[m,0]))});const item=groups.get(row.date);item.count++;item.total+=row.amount;item[row.method]+=row.amount;}
+ const groups=new Map();for(const row of rows){if(!groups.has(row.date))groups.set(row.date,{date:row.date,count:0,total:0,...Object.fromEntries(paymentMethods.map(m=>[m,0]))});const item=groups.get(row.date);item.count++;item.total+=row.amount;item[row.method]=(item[row.method]||0)+row.amount;}
  return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
 export function trendRows(rows,granularity='month'){
@@ -80,7 +80,7 @@ export function trendRows(rows,granularity='month'){
   if(granularity==='month'){key=date.slice(0,7);label=monthNames[Number(date.slice(5,7))-1];}
   else if(granularity==='week'){const day=Number(date.slice(8));key=date.slice(0,7)+'-'+Math.floor((day-1)/7);label=`${Math.floor((day-1)/7)*7+1} ${monthNames[Number(date.slice(5,7))-1]}`;}
   else{key=date;label=`${Number(date.slice(8))} ${monthNames[Number(date.slice(5,7))-1]}`;}
-  if(!map.has(key))map.set(key,{key,label,total:0,count:0,...Object.fromEntries(paymentMethods.map(m=>[m,0]))});const item=map.get(key);item.total+=row.amount;item.count++;if(row.method)item[row.method]+=row.amount;
+  if(!map.has(key))map.set(key,{key,label,total:0,count:0,...Object.fromEntries(paymentMethods.map(m=>[m,0]))});const item=map.get(key);item.total+=row.amount;item.count++;if(row.method)item[row.method]=(item[row.method]||0)+row.amount;
  }
  return [...map.values()].sort((a,b)=>a.key.localeCompare(b.key));
 }
