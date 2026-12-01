@@ -172,18 +172,12 @@ class OwnerController extends Controller
     public function storeExpense(Request $request): JsonResponse
     {
         $description = trim((string)$request->input('description', ''));
-        $category = (string)$request->input('category', 'Operasional');
+        $category = trim((string)$request->input('category', 'Operasional'));
         $amount = (int)$request->input('amount', 0);
         $date = (string)$request->input('date', date('Y-m-d'));
 
-        if (mb_strlen($description) < 2 || mb_strlen($description) > 255) {
-            return response()->json(['error' => 'Keterangan pengeluaran minimal 2 karakter (maksimal 255).'], 422);
-        }
-        if ($amount <= 0 || $amount > 100000000) {
-            return response()->json(['error' => 'Nominal pengeluaran harus berupa rupiah utuh lebih dari 0.'], 422);
-        }
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            return response()->json(['error' => 'Format tanggal harus YYYY-MM-DD.'], 422);
+        if ($error = $this->validateExpenseInput($description, $category, $amount, $date)) {
+            return response()->json(['error' => $error], 422);
         }
 
         $user = $request->user();
@@ -217,15 +211,12 @@ class OwnerController extends Controller
         }
 
         $description = trim((string)$request->input('description', $expense->description));
-        $category = (string)$request->input('category', $expense->category);
+        $category = trim((string)$request->input('category', $expense->category));
         $amount = (int)$request->input('amount', $expense->amount);
         $date = (string)$request->input('date', $expense->date->format('Y-m-d'));
 
-        if (mb_strlen($description) < 2) {
-            return response()->json(['error' => 'Keterangan pengeluaran minimal 2 karakter.'], 422);
-        }
-        if ($amount <= 0) {
-            return response()->json(['error' => 'Nominal pengeluaran harus lebih dari 0.'], 422);
+        if ($error = $this->validateExpenseInput($description, $category, $amount, $date)) {
+            return response()->json(['error' => $error], 422);
         }
 
         $expense->update([
@@ -243,6 +234,26 @@ class OwnerController extends Controller
             'amount' => (int)$expense->amount,
             'actor' => $expense->actor,
         ]]);
+    }
+
+    /**
+     * Validasi input pengeluaran agar sesuai kolom database.
+     */
+    private function validateExpenseInput(string $description, string $category, int $amount, string $date): ?string
+    {
+        if (mb_strlen($description) < 2 || mb_strlen($description) > 255) {
+            return 'Keterangan pengeluaran minimal 2 karakter (maksimal 255).';
+        }
+        if ($category === '' || mb_strlen($category) > 50) {
+            return 'Kategori pengeluaran wajib diisi (maksimal 50 karakter).';
+        }
+        if ($amount <= 0 || $amount > 100000000) {
+            return 'Nominal pengeluaran harus berupa rupiah utuh antara 1 dan 100.000.000.';
+        }
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            return 'Format tanggal tidak valid (gunakan YYYY-MM-DD).';
+        }
+        return null;
     }
 
     /**
@@ -304,9 +315,11 @@ class OwnerController extends Controller
             $expenseByCategory[$cat] = ($expenseByCategory[$cat] ?? 0) + (int)$e->amount;
         }
 
-        // 5. Volume cucian
+        // 5. Volume cucian (kecualikan order yang dibatalkan)
         $totalKg = (float)OrderItem::whereHas('order', function ($q) use ($fromDt, $toDt) {
-            $q->whereBetween('created_at', [$fromDt, $toDt]);
+            $q->whereBetween('created_at', [$fromDt, $toDt])
+                ->where('status', '<>', 'Dibatalkan')
+                ->where('notes', 'not like', '%[DIBATALKAN:%');
         })->where('unit', 'kg')->sum('quantity');
 
         return response()->json([
@@ -703,17 +716,24 @@ class OwnerController extends Controller
                 $order = Order::with('items')->lockForUpdate()->find($correction->order_id);
                 if ($order) {
                     $new = is_array($correction->new_values) ? $correction->new_values : [];
+                    $appendOrderNote = static function (?string $existing, string $tag): string {
+                        $base = trim((string)$existing);
+                        $combined = ($base !== '' && str_contains($base, $tag))
+                            ? $base
+                            : ($base !== '' ? ($base . ' ' . $tag) : $tag);
+                        return mb_strlen($combined) > 1000 ? mb_substr($combined, 0, 1000) : $combined;
+                    };
+
                     if ($correction->type === 'Pembatalan') {
                         $tag = "[DIBATALKAN: {$correction->reason}]";
                         $order->update([
+                            'status' => 'Dibatalkan',
                             'subtotal' => 0,
                             'total' => 0,
                             'paid' => 0,
                             'change_amount' => 0,
                             'payment_status' => 'unpaid',
-                            'notes' => str_contains((string)$order->notes, $tag)
-                                ? $order->notes
-                                : trim(((string)$order->notes) . ' ' . $tag),
+                            'notes' => $appendOrderNote($order->notes, $tag),
                         ]);
                     } else {
                         $finalTotal = max(0, (int)($new['total'] ?? $order->total));
@@ -722,12 +742,11 @@ class OwnerController extends Controller
                             'subtotal' => $finalTotal,
                             'total' => $finalTotal,
                             'change_amount' => max(0, (int)$order->paid - $finalTotal),
-                            'notes' => str_contains((string)$order->notes, $tag)
-                                ? $order->notes
-                                : trim(((string)$order->notes) . ' ' . $tag),
+                            'notes' => $appendOrderNote($order->notes, $tag),
                         ]);
-                        $firstItem = $order->items->first();
-                        if ($firstItem) {
+                        $items = $order->items->values();
+                        if ($items->count() === 1) {
+                            $firstItem = $items->first();
                             $firstItem->update([
                                 'service_id' => isset($new['service_id']) && $new['service_id'] ? (int)$new['service_id'] : $firstItem->service_id,
                                 'service_name' => trim((string)($new['service'] ?? $firstItem->service_name)) ?: $firstItem->service_name,
@@ -735,6 +754,22 @@ class OwnerController extends Controller
                                 'quantity' => isset($new['weight']) && (float)$new['weight'] > 0 ? (float)$new['weight'] : $firstItem->quantity,
                                 'subtotal' => $finalTotal,
                             ]);
+                        } elseif ($items->count() > 1) {
+                            // Distribute adjusted total across all items so SUM(order_items.subtotal) matches orders.total
+                            $currentSum = (int)$items->sum('subtotal');
+                            $remaining = $finalTotal;
+                            foreach ($items as $idx => $item) {
+                                if ($idx === $items->count() - 1) {
+                                    $itemSubtotal = max(0, $remaining);
+                                } else {
+                                    $itemSubtotal = $currentSum > 0
+                                        ? (int)round($finalTotal * ((int)$item->subtotal) / $currentSum)
+                                        : (int)floor($finalTotal / $items->count());
+                                    $itemSubtotal = min($remaining, max(0, $itemSubtotal));
+                                    $remaining -= $itemSubtotal;
+                                }
+                                $item->update(['subtotal' => $itemSubtotal]);
+                            }
                         }
                     }
                 }
@@ -853,7 +888,10 @@ class OwnerController extends Controller
         ];
 
         foreach ($settings as $key => $val) {
-            $keyStr = (string)$key;
+            $keyStr = trim((string)$key);
+            if ($keyStr === '' || strlen($keyStr) > 80) {
+                continue;
+            }
             if ($keyStr === 'whatsapp_enabled') {
                 $stored = $waEnabledVal;
             } elseif ($val === null) {

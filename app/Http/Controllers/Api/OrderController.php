@@ -363,6 +363,10 @@ class OrderController extends Controller
             return response()->json(['error' => 'Pesanan tidak ditemukan.'], 404);
         }
 
+        if ($order->status === 'Dibatalkan' || str_contains((string)$order->notes, '[DIBATALKAN')) {
+            return response()->json(['error' => 'Pesanan yang dibatalkan tidak dapat dilunasi.'], 422);
+        }
+
         if ($order->payment_status === 'paid' && $order->method !== 'later') {
             return response()->json(['error' => 'Pesanan ini sudah lunas.'], 422);
         }
