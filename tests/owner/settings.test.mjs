@@ -23,15 +23,15 @@ test('opening hours handle closed days and reject reversed, missing, malformed s
 
 test('receipt preferences, payment config, whatsapp gateway, and message variables are validated',()=>{
  const settings=structuredClone(initialSettings);settings.profile.name='Laundry Uji';settings.receipt.prefix='TEST';
- settings.payment={bank_name:'BCA',bank_account:'1234567890',bank_holder:'Desi',qris_image:'data:image/png;base64,aGVsbG8='};
+ settings.payment={qris_image:'data:image/png;base64,aGVsbG8='};
  settings.notifications={...settings.notifications,channel:'whatsapp',gatewayEnabled:true,gatewayUrl:'https://api.fonnte.com/send',apiKey:'secret',senderNumber:'+62 812-3456-7890'};
  const ok=validateSettings(settings);assert.deepEqual(ok.errors,{});assert.equal(ok.values.notifications.senderNumber,'081234567890');
  assert.match(previewMessage(settings),/TEST-20261004-0001/);assert.match(previewMessage(settings),/Andi Pratama/);assert.match(previewMessage(settings),/Laundry Uji/);
 
  settings.notifications.template='Halo {password}, pesanan sudah selesai.';settings.receipt.prefix='../bad';settings.receipt.width='200';settings.receipt.footer='';settings.general.decimals='4';
- settings.notifications.gatewayUrl='not-a-url';settings.payment.bank_account='';
+ settings.notifications.gatewayUrl='not-a-url';settings.payment.qris_image='https://example.com/qris.png';
  const {errors}=validateSettings(settings);
- for(const key of ['template','prefix','width','footer','decimals','gatewayUrl','bank_name'])assert.ok(errors[key],`Expected error on ${key}`);
+ for(const key of ['template','prefix','width','footer','decimals','gatewayUrl','qris_image'])assert.ok(errors[key],`Expected error on ${key}`);
 });
 
 test('settings backups round-trip, exclude unknown properties, and reject invalid files',()=>{

@@ -91,9 +91,6 @@ $expectedTotal = (int)round($qty * $servicePrice);
 
 // 3. Simpan setting awal
 $origQris = BusinessSetting::where('key', 'qris_image')->value('value');
-$origBankName = BusinessSetting::where('key', 'bank_name')->value('value');
-$origBankAccount = BusinessSetting::where('key', 'bank_account')->value('value');
-$origBankHolder = BusinessSetting::where('key', 'bank_holder')->value('value');
 
 // --- UJI PEMBAYARAN QRIS ---
 
@@ -141,61 +138,22 @@ assertTest("4. Pembayaran QRIS valid berhasil disimpan (HTTP 201)",
     "Status: {$qrisValidRes['status']}, msg: " . json_encode($qrisValidRes['json'])
 );
 
-// --- UJI PEMBAYARAN TRANSFER BANK ---
+// --- UJI PENOLAKAN METODE TRANSFER BANK (SUDAH DIHAPUS) ---
 
-// Kasus A: Bank belum lengkap dikonfigurasi -> Ditolak (422)
-BusinessSetting::updateOrCreate(['key' => 'bank_name'], ['value' => '']);
-BusinessSetting::updateOrCreate(['key' => 'bank_account'], ['value' => '']);
-BusinessSetting::updateOrCreate(['key' => 'bank_holder'], ['value' => '']);
-
-$bankNoConfigRes = callApp('/api/orders', 'POST', [
+$transferRejectedRes = callApp('/api/orders', 'POST', [
     'customer_id' => $customerId,
     'items' => [['service_id' => $serviceId, 'quantity' => $qty, 'category' => 'Kiloan']],
     'method' => 'transfer',
     'paid' => $expectedTotal,
     'confirmed' => true,
     'expected_total' => $expectedTotal,
-    'request_key' => 'test-req-bank-noconfig-' . bin2hex(random_bytes(6)),
+    'request_key' => 'test-req-transfer-removed-' . bin2hex(random_bytes(6)),
 ], $kasirCookies);
-assertTest("5. Pembayaran Transfer Bank tanpa data rekening merchant ditolak (HTTP 422)", $bankNoConfigRes['status'] === 422, "Status: {$bankNoConfigRes['status']}");
-
-// Kasus B: Bank lengkap dikonfigurasi, tapi belum dikonfirmasi kasir -> Ditolak (422)
-BusinessSetting::updateOrCreate(['key' => 'bank_name'], ['value' => 'Bank Mandiri']);
-BusinessSetting::updateOrCreate(['key' => 'bank_account'], ['value' => '123-00-9876543-2']);
-BusinessSetting::updateOrCreate(['key' => 'bank_holder'], ['value' => 'Syaqil Laundry']);
-
-$bankUnconfRes = callApp('/api/orders', 'POST', [
-    'customer_id' => $customerId,
-    'items' => [['service_id' => $serviceId, 'quantity' => $qty, 'category' => 'Kiloan']],
-    'method' => 'transfer',
-    'paid' => $expectedTotal,
-    'confirmed' => false,
-    'expected_total' => $expectedTotal,
-    'request_key' => 'test-req-bank-unconf-' . bin2hex(random_bytes(6)),
-], $kasirCookies);
-assertTest("6. Pembayaran Transfer Bank tanpa konfirmasi kasir ditolak (HTTP 422)", $bankUnconfRes['status'] === 422, "Status: {$bankUnconfRes['status']}");
-
-// Kasus C: Bank lengkap dikonfigurasi dan dikonfirmasi kasir -> Sukses (201)
-$bankReqKey = 'test-req-bank-valid-' . bin2hex(random_bytes(6));
-$bankValidRes = callApp('/api/orders', 'POST', [
-    'customer_id' => $customerId,
-    'items' => [['service_id' => $serviceId, 'quantity' => $qty, 'category' => 'Kiloan']],
-    'method' => 'transfer',
-    'paid' => $expectedTotal,
-    'confirmed' => true,
-    'expected_total' => $expectedTotal,
-    'request_key' => $bankReqKey,
-    'notes' => 'Transfer Mandiri Ref 99812',
-], $kasirCookies);
-$bankOrder = $bankValidRes['json']['order'] ?? [];
-assertTest("7. Pembayaran Transfer Bank valid berhasil disimpan (HTTP 201)",
-    $bankValidRes['status'] === 201 && ($bankOrder['method'] ?? '') === 'transfer' && (int)($bankOrder['paid'] ?? 0) === $expectedTotal && (int)($bankOrder['change_amount'] ?? 1) === 0,
-    "Status: {$bankValidRes['status']}, msg: " . json_encode($bankValidRes['json'])
-);
+assertTest("5. Pembayaran Transfer Bank yang telah dihapus ditolak (HTTP 422)", $transferRejectedRes['status'] === 422, "Status: {$transferRejectedRes['status']}");
 
 // --- UJI SIKLUS HIDUP LENGKAP END-TO-END (LIFECYCLE) ---
-$e2eOrderId = $bankOrder['id'] ?? 0;
-assertTest("8. Order E2E memiliki ID valid", $e2eOrderId > 0);
+$e2eOrderId = $qrisOrder['id'] ?? 0;
+assertTest("6. Order E2E memiliki ID valid", $e2eOrderId > 0);
 
 // Tahap 1: Diterima -> Diproses
 $step1 = callApp("/api/orders/{$e2eOrderId}/status", 'POST', ['status' => 'Diproses'], $kasirCookies);
@@ -240,9 +198,6 @@ assertTest("15. Laporan Keuangan Owner otomatis memuat agregasi transaksi nyata"
 
 // Kembalikan konfigurasi semula
 BusinessSetting::updateOrCreate(['key' => 'qris_image'], ['value' => $origQris ?? '']);
-BusinessSetting::updateOrCreate(['key' => 'bank_name'], ['value' => $origBankName ?? '']);
-BusinessSetting::updateOrCreate(['key' => 'bank_account'], ['value' => $origBankAccount ?? '']);
-BusinessSetting::updateOrCreate(['key' => 'bank_holder'], ['value' => $origBankHolder ?? '']);
 
 echo "\n============================================\n";
 echo "HASIL PENGUJIAN MODUL 6:\n";

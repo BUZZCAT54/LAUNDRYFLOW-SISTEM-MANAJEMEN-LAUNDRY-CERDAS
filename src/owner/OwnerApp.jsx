@@ -90,10 +90,8 @@ function mergeBackendSettings(raw) {
  if (raw.business_name || raw.name) base.profile.name = raw.business_name || raw.name;
  if (raw.business_address || raw.address) base.profile.address = raw.business_address || raw.address;
  if (raw.business_phone || raw.phone) base.profile.phone = raw.business_phone || raw.phone;
- if (raw.bank_name !== undefined) base.payment.bank_name = raw.bank_name || '';
- if (raw.bank_account !== undefined) base.payment.bank_account = raw.bank_account || '';
- if (raw.bank_holder !== undefined) base.payment.bank_holder = raw.bank_holder || '';
- if (raw.qris_image !== undefined) base.payment.qris_image = raw.qris_image || null;
+ if (raw.qris_image !== undefined) base.payment = { qris_image: raw.qris_image || null };
+ else base.payment = { qris_image: base.payment?.qris_image || null };
  if (raw.whatsapp_enabled !== undefined) base.notifications.gatewayEnabled = raw.whatsapp_enabled === '1' || raw.whatsapp_enabled === true;
  if (raw.whatsapp_gateway_url !== undefined) base.notifications.gatewayUrl = raw.whatsapp_gateway_url || '';
  if (raw.whatsapp_api_key !== undefined) base.notifications.apiKey = raw.whatsapp_api_key || '';

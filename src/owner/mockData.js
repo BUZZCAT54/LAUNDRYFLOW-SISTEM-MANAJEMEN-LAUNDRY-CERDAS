@@ -25,16 +25,16 @@ export const initialCustomers=Array.from({length:124},(_,i)=>{
 const receiptSeed=[
  ['Andi Pratama','Ekspres 1 Hari',45000,4.5,'Tunai','2026-10-06','Tersimpan'],
  ['Siska Melani','Reguler',30000,5,'QRIS','2026-10-06','Tersimpan'],
- ['Budi Suprata','Ekspres Jam',56000,4,'Transfer','2026-10-05','Dicetak Ulang'],
+ ['Budi Suprata','Ekspres Jam',56000,4,'QRIS','2026-10-05','Dicetak Ulang'],
  ['Rina Putri','Reguler',24000,4,'Tunai','2026-10-05','Tersimpan'],
  ['Dewi Lestari','Ekspres 1 Hari',38000,3.8,'QRIS','2026-10-04','Tersimpan'],
- ['M. Ilham','Reguler',27000,4.5,'Transfer','2026-10-04','Tersimpan'],
+ ['M. Ilham','Reguler',27000,4.5,'Tunai','2026-10-04','Tersimpan'],
  ['Ani Wijaya','Ekspres Jam',60000,4.286,'Tunai','2026-10-03','Dicetak Ulang'],
  ['Ahmad Fauzi','Reguler',22000,3.667,'QRIS','2026-10-03','Tersimpan']
 ];
 export const initialReceipts=Array.from({length:286},(_,i)=>{
  const day=i<30?'2026-10-06':`2026-10-${String(5-(i%5)).padStart(2,'0')}`;
- const [customer,service,total,weight,method,date,status]=receiptSeed[i]||[initialCustomers[i%124].name,['Reguler','Ekspres 1 Hari','Ekspres Jam'][i%3],18000+i%9*6000,3+i%9,['Tunai','QRIS','Transfer'][i%3],day,i>=8&&i<24?'Dicetak Ulang':'Tersimpan'];
+ const [customer,service,total,weight,method,date,status]=receiptSeed[i]||[initialCustomers[i%124].name,['Reguler','Ekspres 1 Hari','Ekspres Jam'][i%3],18000+i%9*6000,3+i%9,['Tunai','QRIS'][i%2],day,i>=8&&i<24?'Dicetak Ulang':'Tersimpan'];
  return {id:i+1,number:`NT-${date.replaceAll('-','')}-${String(i+1).padStart(3,'0')}`,customer,service,total,weight,method,date,time:i===0?'14:32':`${String(8+i%9).padStart(2,'0')}:${String(i%60).padStart(2,'0')}`,status,paid:method==='Tunai'?Math.ceil(total/50000)*50000:total};
 });
 export const initialActivities=[

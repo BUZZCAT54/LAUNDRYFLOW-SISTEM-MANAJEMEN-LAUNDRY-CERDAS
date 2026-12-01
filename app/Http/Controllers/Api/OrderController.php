@@ -116,9 +116,7 @@ class OrderController extends Controller
 
         $paymentMethod = (string)$request->input('method', '');
         $settings = BusinessSetting::allAsArray();
-        $configured = $paymentMethod === 'qris'
-            ? !empty($settings['qris_image'])
-            : (!empty($settings['bank_name']) && !empty($settings['bank_account']) && !empty($settings['bank_holder']));
+        $configured = $paymentMethod === 'qris' ? !empty($settings['qris_image']) : true;
 
         try {
             $payment = $this->calculationService->validatePayment(

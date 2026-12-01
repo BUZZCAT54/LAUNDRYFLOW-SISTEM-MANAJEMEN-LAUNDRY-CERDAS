@@ -4,7 +4,7 @@ export const MAX_BACKUP_BYTES=3*1024*1024;
 export const dayNames=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
 export const initialSettings={
  profile:{name:'Syaqil Laundry',owner:'Desi Gusrianita',phone:'081234567890',email:'syaqillaundry@gmail.com',address:'Jl. Raya Andalas No. 123, Padang, Sumatera Barat',logo:'/assets/logo.png'},
- payment:{bank_name:'',bank_account:'',bank_holder:'',qris_image:null},
+ payment:{qris_image:null},
  hours:dayNames.map((day,i)=>({day,enabled:i<6,open:'07:00',close:'21:00'})),
  general:{currency:'IDR',dateFormat:'long',timeFormat:'24',decimals:'0',timezone:'Asia/Jakarta',showStock:true,loyalty:true,sound:false},
  receipt:{width:'80',prefix:'SYQ',showLogo:true,showOwner:true,showPhone:true,showAddress:true,showCashier:true,footer:'Terima kasih\nTelah mempercayakan cucian Anda kepada kami',heart:true},
@@ -23,11 +23,7 @@ export function validateSettings(input){
  if(!validPhone(profile.phone))errors.phone='Isi nomor telepon Indonesia yang valid (10–13 digit).';
  if(profile.email&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(string(profile.email))||profile.email.length>120))errors.email='Format email belum valid.';
  if(!validLogo(profile.logo))errors.logo='Logo harus PNG/JPG, maksimal 2 MB.';
- const bankName=string(payment.bank_name),bankAccount=string(payment.bank_account),bankHolder=string(payment.bank_holder),qrisImage=payment.qris_image||null;
- if(bankName.length>60)errors.bank_name='Nama bank maksimal 60 karakter.';
- if(bankAccount.length>40)errors.bank_account='Nomor rekening maksimal 40 karakter.';
- if(bankHolder.length>80)errors.bank_holder='Nama pemilik rekening maksimal 80 karakter.';
- if([bankName,bankAccount,bankHolder].some(Boolean)&&![bankName,bankAccount,bankHolder].every(Boolean))errors.bank_name='Lengkapi nama bank, nomor rekening, dan atas nama.';
+ const qrisImage=payment.qris_image||null;
  if(!validQris(qrisImage))errors.qris_image='Gambar QRIS harus PNG/JPG/WebP, maksimal 2 MB.';
  if(!Array.isArray(input?.hours)||input.hours.length!==7)errors.hours='Jadwal harus memuat tujuh hari.';
  else input.hours.forEach((row,i)=>{if(!row||row.day!==dayNames[i]||typeof row.enabled!=='boolean'||!validTime(row.open)||!validTime(row.close)||row.enabled&&row.open>=row.close)errors[`hours-${i}`]='Jam tutup harus setelah jam buka pada hari yang sama.';});
@@ -46,7 +42,7 @@ export function validateSettings(input){
  field('template',notifications.template,10,500,'Template pesan');
  const tokens=string(notifications.template).match(/\{[^}]*\}/g)||[];
  if(tokens.some(t=>!['{pelanggan}','{nota}','{usaha}'].includes(t)))errors.template='Variabel yang tersedia: {pelanggan}, {nota}, dan {usaha}.';
- return {errors,values:{profile:{name:string(profile.name),owner:string(profile.owner),phone:normalizeSettingsPhone(profile.phone),email:string(profile.email),address:string(profile.address),logo:profile.logo},payment:{bank_name:bankName,bank_account:bankAccount,bank_holder:bankHolder,qris_image:qrisImage},hours:Array.isArray(input?.hours)?input.hours.map(r=>({day:r?.day,enabled:r?.enabled,open:r?.open,close:r?.close})):[],general:{...general},receipt:{...receipt,footer:string(receipt.footer)},notifications:{orderReady:notifications.orderReady,payment:notifications.payment,expenses:notifications.expenses,channel:notifications.channel,gatewayEnabled,gatewayUrl,apiKey,senderNumber:senderNumber?normalizeSettingsPhone(senderNumber):'',phone:normalizeSettingsPhone(notifications.phone),template:string(notifications.template)}}};
+ return {errors,values:{profile:{name:string(profile.name),owner:string(profile.owner),phone:normalizeSettingsPhone(profile.phone),email:string(profile.email),address:string(profile.address),logo:profile.logo},payment:{qris_image:qrisImage},hours:Array.isArray(input?.hours)?input.hours.map(r=>({day:r?.day,enabled:r?.enabled,open:r?.open,close:r?.close})):[],general:{...general},receipt:{...receipt,footer:string(receipt.footer)},notifications:{orderReady:notifications.orderReady,payment:notifications.payment,expenses:notifications.expenses,channel:notifications.channel,gatewayEnabled,gatewayUrl,apiKey,senderNumber:senderNumber?normalizeSettingsPhone(senderNumber):'',phone:normalizeSettingsPhone(notifications.phone),template:string(notifications.template)}}};
 }
 export function settingsDate(settings,iso='2026-10-04T03:30:00Z'){
  const date=new Date(iso),timezone=settings.general.timezone;

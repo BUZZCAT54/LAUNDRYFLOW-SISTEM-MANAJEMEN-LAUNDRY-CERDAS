@@ -295,7 +295,6 @@ class OwnerController extends Controller
         $paymentMethods = [
             'Tunai' => (int)$collectedOrders->where('method', 'cash')->sum('total'),
             'QRIS' => (int)$collectedOrders->where('method', 'qris')->sum('total'),
-            'Transfer' => (int)$collectedOrders->where('method', 'transfer')->sum('total'),
         ];
 
         // 4. Rincian kategori pengeluaran
@@ -816,7 +815,7 @@ class OwnerController extends Controller
     }
 
     /**
-     * Perbarui pengaturan profil bisnis, QRIS, rekening bank, dan gateway WhatsApp.
+     * Perbarui pengaturan profil bisnis, QRIS, dan gateway WhatsApp.
      */
     public function updateSettings(Request $request): JsonResponse
     {

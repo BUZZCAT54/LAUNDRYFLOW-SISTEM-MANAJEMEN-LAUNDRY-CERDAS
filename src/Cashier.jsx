@@ -1,5 +1,5 @@
 import React,{useState,useEffect} from 'react';
-import {UserRound,Phone,Hash,Plus,Trash2,Minus,FileText,Wallet,Banknote,QrCode,Landmark,Zap,Clock3,Shirt,Check,UserPlus,ArrowRight,Printer,RotateCcw,MessageCircle,ExternalLink,Clock} from 'lucide-react';
+import {UserRound,Phone,Hash,Plus,Trash2,Minus,FileText,Wallet,Banknote,QrCode,Zap,Clock3,Shirt,Check,UserPlus,ArrowRight,Printer,RotateCcw,MessageCircle,ExternalLink,Clock} from 'lucide-react';
 import {api,rupiah,localPhone,methodName} from './lib';
 import {Modal,Receipt,ReceiptDecoration,ErrorBox} from './components';
 import {ReferenceBanner} from './ReferenceUI';
@@ -12,6 +12,7 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
   const saved=JSON.parse(localStorage.getItem(storageKey));
   if(!saved)return blank();
   const draft={...saved};
+  if(draft.method==='transfer')draft.method='cash';
   delete draft.discount;
   delete draft.discount_percent;
   return draft;
@@ -40,7 +41,7 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
  const paid=Number(draft.paid||0),changeAmount=Math.max(0,paid-total);
  const selected=data.services.find(s=>Number(s.id)===selectedService);
  const invalidQty=items.some(i=>!/^\d{1,4}(\.\d{1,2})?$/.test(String(i.quantity))||Number(i.quantity)<=0||Number(i.quantity)>1000);
- const configured=isLater||draft.method==='cash'||(draft.method==='qris'?!!data.settings.qris_image:!!(data.settings.bank_name&&data.settings.bank_account&&data.settings.bank_holder));
+ const configured=isLater||draft.method==='cash'||(draft.method==='qris'&&!!data.settings.qris_image);
  const canPay=customer&&items.length>0&&!invalidQty&&(isLater||draft.method!=='cash'||paid>=total)&&configured;
  const draftReceipt={items,subtotal,total,paid:isLater?0:paid,change_amount:isLater?0:changeAmount,method:draft.method,payment_status:isLater?'unpaid':'paid',customer_name:customer?.name,notes:draft.notes};
  function addItem(){
@@ -115,7 +116,7 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
       </div>
       <h3 className="payment-heading">Metode pembayaran</h3>
       <div className="payment-methods">
-       {[['cash',Banknote,'Tunai'],['qris',QrCode,'QRIS'],['transfer',Landmark,'Transfer'],['later',Clock,'Bayar Nanti']].map(([key,Icon,label])=>(
+       {[['cash',Banknote,'Tunai'],['qris',QrCode,'QRIS'],['later',Clock,'Bayar Nanti']].map(([key,Icon,label])=>(
         <button key={key} onClick={()=>change({method:key})} className={draft.method===key?'selected':''} aria-pressed={draft.method===key}>
          <Icon size={25}/>
          <b>{label}</b>
@@ -145,20 +146,13 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
        <div className="payment-info">
         {!configured ? (
          <>
-          <b>{draft.method==='qris'?'QRIS':'Rekening transfer'} belum diatur</b>
-          <p>Minta owner mengatur {draft.method==='qris'?'kode QRIS merchant':'rekening tujuan'}. Gunakan tunai untuk transaksi ini.</p>
-         </>
-        ) : draft.method==='qris' ? (
-         <>
-          <img className="qris-image" src={data.settings.qris_image} alt="Kode QRIS merchant Syaqil Laundry"/>
-          <p>Periksa pembayaran masuk sebelum konfirmasi.</p>
+          <b>QRIS belum diatur</b>
+          <p>Minta owner mengatur kode QRIS merchant. Gunakan tunai untuk transaksi ini.</p>
          </>
         ) : (
          <>
-          <b>{data.settings.bank_name}</b>
-          <strong>{data.settings.bank_account}</strong>
-          <p>a.n. {data.settings.bank_holder}</p>
-          <p>Periksa mutasi rekening sebelum konfirmasi.</p>
+          <img className="qris-image" src={data.settings.qris_image} alt="Kode QRIS merchant Syaqil Laundry"/>
+          <p>Periksa pembayaran masuk sebelum konfirmasi.</p>
          </>
         )}
        </div>
