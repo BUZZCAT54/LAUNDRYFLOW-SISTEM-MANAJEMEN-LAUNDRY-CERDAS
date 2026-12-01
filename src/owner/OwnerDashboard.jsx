@@ -4,7 +4,8 @@ import {Button,Modal} from './ui';
 import {Metric,PageBanner,Panel,PrototypeFooter,buildDateSeries,buildHourlySeries} from './OwnerComponents';
 import {dateLabel,money} from './mockData';
 
-const collectedAmount=r=>(r.payment_status==='unpaid'||r.method==='Bayar Nanti')?0:Number(r.total??r.amount??0);
+const isCancelledOrder=r=>r.status==='Dibatalkan'||String(r.notes||'').includes('[DIBATALKAN');
+const collectedAmount=r=>(isCancelledOrder(r)||r.payment_status==='unpaid'||r.method==='Bayar Nanti')?0:Number(r.total??r.amount??0);
 const offsetIso=(iso,days)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
 const periodRanges=period=>{
  const today=new Date().toISOString().slice(0,10);
@@ -35,8 +36,8 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
  const [period,setPeriod]=useState('month'),[dailyOpen,setDailyOpen]=useState(false);
  const range=periodRanges(period);
  const inWin=(d,f,t)=>Boolean(d)&&d>=f&&d<=t;
- const orders=receipts.filter(r=>inWin(r.date,range.from,range.to));
- const prevOrders=receipts.filter(r=>inWin(r.date,range.prevFrom,range.prevTo));
+ const orders=receipts.filter(r=>!isCancelledOrder(r)&&inWin(r.date,range.from,range.to));
+ const prevOrders=receipts.filter(r=>!isCancelledOrder(r)&&inWin(r.date,range.prevFrom,range.prevTo));
  const costs=expenses.filter(r=>inWin(r.date,range.from,range.to));
  const prevCosts=expenses.filter(r=>inWin(r.date,range.prevFrom,range.prevTo));
  const stats={
@@ -57,7 +58,7 @@ export default function OwnerDashboard({navigate,corrections=[],expenses=[],rece
  const expSpark=period==='today'?buildHourlySeries(costs,()=>'12',r=>Number(r.amount||0)):buildDateSeries(range.from,range.to,costs,r=>r.date,r=>Number(r.amount||0));
  const profitSpark={values:revSpark.values.map((v,i)=>v-(expSpark.values[i]||0)),labels:revSpark.labels};
  const days=range.days.map(date=>{
-  const dayOrders=receipts.filter(r=>r.date===date);
+  const dayOrders=receipts.filter(r=>!isCancelledOrder(r)&&r.date===date);
   const dayCosts=expenses.filter(r=>r.date===date);
   return {date,transactions:dayOrders.length,revenue:dayOrders.reduce((s,r)=>s+collectedAmount(r),0),expense:dayCosts.reduce((s,r)=>s+Number(r.amount||0),0)};
  });

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowRight,BarChart3,Bell,Check,ChevronDown,ClipboardList,FileBarChart2,FilePenLine,Home,LogOut,Menu,PanelLeftClose,PanelLeftOpen,Receipt,Search,Settings as Settings2,Shirt,UsersRound,WalletCards,X} from 'lucide-react';
-import {Button,Card,EmptyState,LoadingState,StatusBadge} from './ui';
+import {ArrowRight,BarChart3,Bell,Check,ChevronDown,FileBarChart2,FilePenLine,Home,LogOut,Menu,PanelLeftClose,PanelLeftOpen,Receipt,Search,Settings as Settings2,Shirt,UsersRound,WalletCards,X} from 'lucide-react';
+import {Button,LoadingState,StatusBadge} from './ui';
 import {initialActivities,initialCustomers,initialReceipts} from './mockData';
 import OwnerDashboard from './OwnerDashboard';
 import OwnerCustomers from './OwnerCustomers';
@@ -22,7 +22,7 @@ const NAV=[
  {group:'Keuangan',items:[['pengeluaran','Pengeluaran',WalletCards],['laporan-keuangan','Laporan & Analitik',FileBarChart2]]},
  {group:'',items:[['pengaturan','Pengaturan',Settings2]]}
 ];
-const ITEMS=[...NAV.flatMap(section=>section.items),['analytics','Analitik',BarChart3],['kasir','Kasir',WalletCards],['pesanan','Pesanan',ClipboardList]];
+const ITEMS=[...NAV.flatMap(section=>section.items),['analytics','Analitik',BarChart3]];
 const DEMO_LOGIN_KEY='syaqil-owner-demo-login-v1';
 const demoSignedIn=()=>{try{return localStorage.getItem(DEMO_LOGIN_KEY)==='1'||sessionStorage.getItem(DEMO_LOGIN_KEY)==='1';}catch{return false;}};
 const currentPage=()=>location.hash.slice(1)==='login'?'login':ITEMS.some(item=>item[0]===location.hash.slice(1))?location.hash.slice(1):'dashboard';
@@ -41,7 +41,7 @@ function Topbar({page,mobile,toggle,navigate,onLogout,currentUser,customers,rece
  const searchRef=useRef(null),rootRef=useRef(null),query=search.trim().toLowerCase();
  const matches=query?[
   ...ITEMS.filter(item=>item[1].toLowerCase().includes(query)).map(([key,label,Icon])=>({key,label,Icon})),
-  ...[['profile','Profil Usaha dan Jam Operasional'],['payment','Pembayaran Bank & QRIS'],['access','Akun & Akses'],['receipt','Nota & Struk'],['system','Sistem dan Format Tampilan'],['notifications','Notifikasi & WhatsApp Gateway'],['backup','Backup & Data']].filter(([,label])=>label.toLowerCase().includes(query)).map(([tab,label])=>({key:'pengaturan',label,query:tab,Icon:Settings2})),
+  ...[['profile','Profil Usaha dan Jam Operasional'],['payment','Pembayaran QRIS'],['access','Akun & Akses'],['receipt','Nota & Struk'],['system','Sistem dan Format Tampilan'],['notifications','Notifikasi & WhatsApp Gateway'],['backup','Backup & Data']].filter(([,label])=>label.toLowerCase().includes(query)).map(([tab,label])=>({key:'pengaturan',label,query:tab,Icon:Settings2})),
   ...customers.filter(row=>(row.name||'').toLowerCase().includes(query)||(row.phone||'').includes(query)||(row.email||'').toLowerCase().includes(query)).slice(0,3).map(row=>({key:'pelanggan',label:row.name,query:row.name,Icon:UsersRound})),
   ...receipts.filter(row=>(row.number||'').toLowerCase().includes(query)||(row.customer||'').toLowerCase().includes(query)).slice(0,2).map(row=>({key:'riwayat-nota',label:row.number,query:row.number,Icon:Receipt})),
   ...employees.filter(row=>[row.name||'',row.username||'',row.role||''].join(' ').toLowerCase().includes(query)).slice(0,2).map(row=>({key:'karyawan',label:row.name+' · '+row.role,query:row.username,Icon:UsersRound})),
@@ -61,16 +61,11 @@ function Topbar({page,mobile,toggle,navigate,onLogout,currentUser,customers,rece
  const initials = displayName.split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase();
  return <header className="owner-topbar" ref={rootRef}>
   {mobile&&<button className="owner-topbar-icon ow-mobile-menu" onClick={toggle} aria-label="Buka menu Owner"><Menu size={22}/></button>}
-  <div className="owner-search"><Search size={20}/><input ref={searchRef} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&matches[0])choose(matches[0]);}} placeholder={searchHint} aria-label="Pencarian Owner"/>{search&&<div className="owner-search-results">{matches.length?matches.map((match,i)=><button key={i} onClick={()=>choose(match)}><match.Icon size={17}/>{match.label}<ArrowRight size={15}/></button>):<p>Tidak ada hasil yang cocok.</p>}</div>}</div>
+  <div className="owner-search"><Search size={20}/><input id="owner-global-search" name="owner-search" ref={searchRef} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&matches[0])choose(matches[0]);}} placeholder={searchHint} aria-label="Pencarian Owner"/>{search&&<div className="owner-search-results">{matches.length?matches.map((match,i)=><button key={i} onClick={()=>choose(match)}><match.Icon size={17}/>{match.label}<ArrowRight size={15}/></button>):<p>Tidak ada hasil yang cocok.</p>}</div>}</div>
   <div className="owner-topbar-end"><span className="owner-topbar-date">{new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><strong className="ow-clock">{new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}).replace('.',':')}</strong>
    <div className="owner-popover-anchor"><button className="owner-topbar-icon owner-notification-button" onClick={()=>setPopover(popover==='notices'?'':'notices')} aria-label="Notifikasi Owner" aria-expanded={popover==='notices'}><Bell size={20}/><i/></button>{popover==='notices'&&<div className="owner-popover"><b>Selamat datang, {displayName}!</b><p>Workspace Owner aktif terhubung ke basis data operasional.</p></div>}</div>
-   <div className="owner-popover-anchor"><button className="owner-profile" onClick={()=>setPopover(popover==='profile'?'':'profile')} aria-expanded={popover==='profile'}><span className="owner-profile-avatar">{initials}</span><span><b>{displayName}</b><small>Owner</small></span><ChevronDown size={17}/></button>{popover==='profile'&&<div className="owner-popover owner-profile-popover"><b>{displayName}</b><p>Sistem manajemen pemilik toko terhubung ke backend Laravel.</p><StatusBadge tone="success">Online</StatusBadge><div className="ow-profile-links">{ITEMS.filter(item=>['kasir','pesanan'].includes(item[0])).map(([key,label,Icon])=><button key={key} onClick={()=>{navigate(key);setPopover('');}}><Icon size={17}/>Workspace {label}<ArrowRight size={14}/></button>)}<button onClick={()=>{setPopover('');onLogout();}}><LogOut size={17}/>Keluar akun<ArrowRight size={14}/></button></div></div>}</div>
+   <div className="owner-popover-anchor"><button className="owner-profile" onClick={()=>setPopover(popover==='profile'?'':'profile')} aria-expanded={popover==='profile'}><span className="owner-profile-avatar">{initials}</span><span><b>{displayName}</b><small>Owner</small></span><ChevronDown size={17}/></button>{popover==='profile'&&<div className="owner-popover owner-profile-popover"><b>{displayName}</b><p>Sistem manajemen pemilik toko terhubung ke backend Laravel.</p><StatusBadge tone="success">Online</StatusBadge><div className="ow-profile-links"><button onClick={()=>{setPopover('');onLogout();}}><LogOut size={17}/>Keluar akun<ArrowRight size={14}/></button></div></div>}</div>
   </div></header>;
-}
-
-function FuturePlaceholder({page,navigate}){
- const item=ITEMS.find(row=>row[0]===page)||ITEMS[0];
- return <div className="owner-page-inner owner-future"><div className="owner-page-heading"><div><span className="ui-eyebrow">OWNER WORKSPACE</span><h1>{item[1]}</h1><p>Halaman ini belum diaktifkan.</p></div><StatusBadge tone="neutral">Belum tersedia</StatusBadge></div><Card><EmptyState icon={item[2]} title={`${item[1]} belum tersedia`} description="Gunakan sidebar untuk membuka halaman operasional, manajemen, dan keuangan yang tersedia." action={<Button onClick={()=>navigate('dashboard')}>Kembali ke Dashboard</Button>}/></Card></div>;
 }
 
 import {ownerApi} from './api';
@@ -210,6 +205,6 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
  else if(page==='pengeluaran')content=<OwnerExpenses expenses={expenses} setExpenses={setExpenses} notify={notify} initialQuery={intent}/>;
  else if(page==='analytics'||page==='laporan-keuangan')content=<OwnerReports key={page} receipts={receipts} expenses={expenses} customers={customers} services={services} notify={notify} initialTab={page==='analytics'?'analytics':'summary'}/>;
  else if(page==='pengaturan')content=<OwnerSettings settings={settings} setSettings={setSettings} backupAt={backupAt} setBackupAt={setBackupAt} employees={employees} demo={demoMode} navigate={navigate} notify={notify} initialTab={intent||'profile'}/>;
- else content=<FuturePlaceholder page={page} navigate={navigate}/>;
+ else content=<OwnerDashboard navigate={navigate} corrections={corrections} expenses={expenses} receipts={receipts}/>;
  return <div className={`owner-app ow-reference-shell ${compact?'is-compact':''}`}><Sidebar page={page} compact={compact} mobile={mobile} open={mobileOpen} navigate={navigate} close={()=>setMobileOpen(false)} toggle={toggle}/><div className="owner-main" inert={mobile&&mobileOpen}><Topbar page={page} mobile={mobile} toggle={toggle} navigate={navigate} onLogout={logout} currentUser={currentUser} customers={customers} receipts={receipts} employees={employees} services={services} corrections={corrections} expenses={expenses}/><main className="owner-content" id="owner-main-content">{content}</main></div>{toast&&<div className="owner-toast" role="status"><Check size={18}/><span>{toast}</span><button onClick={()=>setToast('')} aria-label="Tutup pemberitahuan"><X size={17}/></button></div>}</div>;
 }
