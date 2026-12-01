@@ -3,26 +3,22 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import { api } from './lib';
 import { Logo, ErrorBox } from './components';
 
-export default function UnifiedLogin({ settings, onLoginSuccess }) {
+export default function UnifiedLogin({ onLoginSuccess }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const allowQuickLogin = Boolean(settings?.demo) || (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname));
-
-  async function handleSubmit(e, presetUser = '', presetPass = '') {
-    if (e) e.preventDefault();
-    const u = presetUser || username;
-    const p = presetPass || password;
-    if (!u.trim() || !p.trim() || busy) return;
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!username.trim() || !password.trim() || busy) return;
 
     setBusy(true);
     setError('');
 
     try {
-      const res = await api('/login', { username: u, password: p });
+      const res = await api('/login', { username, password });
       if (onLoginSuccess) {
         onLoginSuccess(res);
       }
@@ -85,31 +81,6 @@ export default function UnifiedLogin({ settings, onLoginSuccess }) {
               <ArrowRight size={18} />
             </button>
           </form>
-
-          {allowQuickLogin && (
-            <div className="demo-login" style={{ marginTop: '22px' }}>
-              <span>Masuk Cepat (Lokal):</span>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => handleSubmit(null, 'kasir', 'KasirSyaqil!2026')}
-                >
-                  Kasir
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => handleSubmit(null, 'owner', 'OwnerSyaqil!2026')}
-                >
-                  Owner
-                </button>
-              </div>
-              <small>Sistem secara otomatis mengarahkan ke dashboard sesuai role akun Anda.</small>
-            </div>
-          )}
 
           <p className="login-help">
             Sistem terintegrasi Syaqil Laundry Ekspres • Single Origin Architecture

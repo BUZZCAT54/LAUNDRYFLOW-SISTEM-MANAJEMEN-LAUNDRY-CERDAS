@@ -145,7 +145,7 @@ export default function App() {
 
   // Jika belum login, tampilkan halaman Login Terpadu
   if (!session?.user) {
-    return <UnifiedLogin settings={session?.settings} onLoginSuccess={handleLoginSuccess} />;
+    return <UnifiedLogin onLoginSuccess={handleLoginSuccess} />;
   }
 
   // Routing Berdasarkan Role:
