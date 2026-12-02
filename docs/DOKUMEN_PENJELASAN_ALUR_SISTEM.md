@@ -151,6 +151,8 @@ Sistem menerapkan State Transition terstruktur:
 3. **Selesai:** Pakaian telah dilipat rapi, dipacking wangi, dan siap diambil. Pemicu pesan WhatsApp ke nomor telepon pelanggan.
 4. **Diambil:** Pelanggan datang membawa nota fisik / nomor telepon dan mengambil cucian. Transaksi selesai sepenuhnya.
 
+Activity diagram pada [`docs/diagrams/activity_diagram_transaksi.drawio`](diagrams/activity_diagram_transaksi.drawio) memetakan alur berdasarkan aktor dan use case pada dokumen ini. Berkas Draw.io tersebut memiliki empat halaman: **Kasir dan Pelanggan** (transaksi, pembayaran, nota, status, dan notifikasi), **Owner dan Manajer** (analitik, pengeluaran, koreksi, layanan/karyawan/pengaturan, riwayat transaksi, serta laporan), **Administrator** (pengguna, konfigurasi, layanan, dan tarif), serta **Kasir: Pelanggan dan Riwayat Nota** (pencarian/perubahan data pelanggan dan cetak ulang nota).
+
 ---
 
 ## 6. PENJELASAN SEQUENCE DIAGRAM (TRANSAKSI CHECKOUT & CETAK NOTA)
@@ -297,7 +299,7 @@ Berkas diagram siap pakai telah tersedia di folder `docs/diagrams/` yang dapat d
 2. **`flowchart_transaksi_kasir.drawio`**
    - Berisi diagram alir (Flowchart) 3 swimlane proses transaksi penerimaan cucian oleh kasir.
 3. **`activity_diagram_transaksi.drawio`**
-   - Berisi peta aktivitas CRUD lengkap, percabangan pemilihan menu, penghitungan pembayaran, dan update status.
+   - Berisi activity diagram empat halaman untuk use case Kasir/Pelanggan, Owner/Manajer, dan Administrator, termasuk validasi, pembayaran, riwayat dan cetak ulang nota, pencatatan audit, ekspor laporan, serta transisi status pesanan.
 4. **`sequence_diagram_transaksi.drawio`**
    - Berisi urutan interaksi objek (Kasir -> React Frontend -> Sanctum Auth -> Laravel OrderController -> MySQL Database).
 5. **`syaqil_laundry_semua_diagram.drawio`**
