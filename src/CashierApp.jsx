@@ -14,12 +14,13 @@ import {ReferenceReports} from './ReferenceExtras';
 
 const nav=[['dashboard','Dashboard',ShoppingBag],['kasir','Kasir',WalletCards],['pesanan','Pesanan',FileText],['pelanggan','Pelanggan',UserRound],['riwayat','Riwayat Nota',Clock3],['laporan','Laporan',BarChart3]];
 export default function CashierApp({ session: propSession, onLogout }){
- const[session,setSession]=useState(propSession || null);const[data,setData]=useState(null);const {connection,reload:load,retry}=useConnection((s,d)=>{setSession(s);setData(d);});
- const blocked=connection.phase!=='ready';
+ const[session,setSession]=useState(propSession || null);const[data,setData]=useState(null);
  const[page,setPage]=useState(nav.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'kasir');const[menu,setMenu]=useState(false);const[profile,setProfile]=useState(false);const[notifications,setNotifications]=useState(false);
  const[search,setSearch]=useState('');const[customerQuery,setCustomerQuery]=useState('');const[selected,setSelected]=useState(null);const[printed,setPrinted]=useState(null);const[toastText,setToastText]=useState('');const[clock,setClock]=useState(new Date());const searchRef=useRef();const toastTimer=useRef();
+ const {connection,reload:load,retry,sync}=useConnection((s,d)=>{setSession(s);setData(prev=>prev&&d&&JSON.stringify(prev)===JSON.stringify(d)?prev:d);setSelected(prev=>prev?(d?.orders?.find(o=>Number(o.id)===Number(prev.id))??prev):null);});
+ const blocked=connection.phase!=='ready';
  useEffect(()=>{const timer=setInterval(()=>setClock(new Date()),30000);const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();searchRef.current?.focus();}if(e.key==='Escape'){setSearch('');setMenu(false);setProfile(false);setNotifications(false);}};const hash=()=>{setPage(nav.some(n=>n[0]===location.hash.slice(1))?location.hash.slice(1):'kasir');};window.addEventListener('keydown',key);window.addEventListener('hashchange',hash);return()=>{clearInterval(timer);clearTimeout(toastTimer.current);window.removeEventListener('keydown',key);window.removeEventListener('hashchange',hash);};},[]);
- function go(key,query=''){setPage(key);location.hash=key;setCustomerQuery(key==='pelanggan'?query:'');setMenu(false);setSearch('');setProfile(false);setNotifications(false);document.querySelector('.content')?.scrollTo(0,0);}
+ function go(key,query=''){setPage(key);location.hash=key;setCustomerQuery(key==='pelanggan'?query:'');setMenu(false);setSearch('');setProfile(false);setNotifications(false);document.querySelector('.content')?.scrollTo(0,0);sync();}
  function toast(text){setToastText(text);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToastText(''),4000);}
  function upsert(order){setData(d=>({...d,orders:[order,...d.orders.filter(o=>Number(o.id)!==Number(order.id))].sort((a,b)=>Number(b.id)-Number(a.id))}));if(selected&&Number(selected.id)===Number(order.id))setSelected(order);}
  function addCustomer(c){setData(d=>({...d,customers:[c,...d.customers.filter(existing=>Number(existing.id)!==Number(c.id))].sort((a,b)=>a.name.localeCompare(b.name))}));}

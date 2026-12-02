@@ -102,30 +102,55 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
  const [employees,setEmployees]=useState([]),[accountActivity,setAccountActivity]=useState([]),[services,setServices]=useState([]),[priceHistory,setPriceHistory]=useState([]),[corrections,setCorrections]=useState([]);
  const [expenses,setExpenses]=useState([]);
  const [settings,setSettings]=useState(()=>structuredClone(initialSettings)),[demoMode,setDemoMode]=useState(false),[backupAt,setBackupAt]=useState(null);
- const lastWidth=useRef(innerWidth),toastTimer=useRef(null);
+ const lastWidth=useRef(innerWidth),toastTimer=useRef(null),syncInFlight=useRef(null),lastSyncAt=useRef(0),syncWarned=useRef(false),logoutRef=useRef(null);
+ const setIfChanged=(setter,next)=>setter(prev=>(JSON.stringify(prev)===JSON.stringify(next)?prev:next));
 
- const loadOwnerData = async () => {
-  try {
-   const boot = await ownerApi('/owner/bootstrap');
-   if (boot) {
-    if (boot.customers) setCustomers(boot.customers);
-    if (boot.receipts) setReceipts(boot.receipts);
-    if (boot.expenses) setExpenses(boot.expenses);
-    if (boot.services) setServices(boot.services);
-    if (boot.priceHistory) setPriceHistory(boot.priceHistory);
-    if (boot.employees) setEmployees(boot.employees);
-    if (boot.corrections) setCorrections(boot.corrections);
-    if (boot.accountActivity) setAccountActivity(boot.accountActivity);
-    if (boot.receiptActivities) setActivities(boot.receiptActivities);
-    if (boot.settings) {
-     setDemoMode(Boolean(boot.settings.demo && boot.settings.demo !== '0' && boot.settings.demo !== 'false'));
-     setSettings(mergeBackendSettings(boot.settings));
-    }
-   }
-  } catch (e) {
-   console.error('Gagal memuat data owner:', e);
-   notify(e.message || 'Gagal memuat data workspace Owner.');
+ const loadOwnerData = async (silent = false) => {
+  if (syncInFlight.current) return syncInFlight.current;
+  if (silent) {
+   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+   if (Date.now() - lastSyncAt.current < 2000) return;
   }
+  const task = (async () => {
+   try {
+    const boot = await ownerApi('/owner/bootstrap');
+    if (boot) {
+     lastSyncAt.current = Date.now();
+     syncWarned.current = false;
+     if (boot.customers) setIfChanged(setCustomers, boot.customers);
+     if (boot.receipts) setIfChanged(setReceipts, boot.receipts);
+     if (boot.expenses) setIfChanged(setExpenses, boot.expenses);
+     if (boot.services) setIfChanged(setServices, boot.services);
+     if (boot.priceHistory) setIfChanged(setPriceHistory, boot.priceHistory);
+     if (boot.employees) setIfChanged(setEmployees, boot.employees);
+     if (boot.corrections) setIfChanged(setCorrections, boot.corrections);
+     if (boot.accountActivity) setIfChanged(setAccountActivity, boot.accountActivity);
+     if (boot.receiptActivities) setIfChanged(setActivities, boot.receiptActivities);
+     if (boot.settings) {
+      setDemoMode(Boolean(boot.settings.demo && boot.settings.demo !== '0' && boot.settings.demo !== 'false'));
+      const merged = mergeBackendSettings(boot.settings);
+      setIfChanged(setSettings, merged);
+     }
+    }
+   } catch (e) {
+    if (e?.status === 401) {
+     logoutRef.current?.();
+     return;
+    }
+    if (!silent) {
+     console.error('Gagal memuat data owner:', e);
+     notify(e.message || 'Gagal memuat data workspace Owner.');
+    } else if (!syncWarned.current) {
+     syncWarned.current = true;
+     console.warn('Sinkronisasi data owner tertunda:', e.message);
+    }
+   } finally {
+    syncInFlight.current = null;
+   }
+  })();
+  syncInFlight.current = task;
+  return task;
  };
 
  useEffect(()=>{
@@ -157,6 +182,16 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
 
  useEffect(()=>{if(!signedIn&&location.hash!=='#login'&&!propUser)location.hash='login';},[signedIn,propUser]);
  useEffect(()=>{
+  if(!signedIn||page==='login')return;
+  const syncNow=()=>loadOwnerData(true);
+  const onVisible=()=>{if(document.visibilityState==='visible')syncNow();};
+  const timer=setInterval(()=>{if(document.visibilityState==='visible')syncNow();},15000);
+  addEventListener('focus',syncNow);
+  addEventListener('online',syncNow);
+  document.addEventListener('visibilitychange',onVisible);
+  return()=>{clearInterval(timer);removeEventListener('focus',syncNow);removeEventListener('online',syncNow);document.removeEventListener('visibilitychange',onVisible);};
+ },[signedIn,page]);
+ useEffect(()=>{
   const hash=()=>{setPage(currentPage());setMobileOpen(false);};
   const resize=()=>{const width=innerWidth;setMobile(width<768);if(width<1200&&lastWidth.current>=1200)setCompact(true);if(width>=1200&&lastWidth.current<1200)setCompact(false);if(width>=768)setMobileOpen(false);lastWidth.current=width;};
   addEventListener('hashchange',hash);addEventListener('resize',resize);return()=>{removeEventListener('hashchange',hash);removeEventListener('resize',resize);clearTimeout(toastTimer.current);};
@@ -167,7 +202,7 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
   const key=e=>{const buttons=[...sidebar.querySelectorAll('button')];if(e.key==='Escape'){setMobileOpen(false);document.querySelector('.ow-mobile-menu')?.focus();}if(e.key==='Tab'){if(e.shiftKey&&document.activeElement===buttons[0]){e.preventDefault();buttons.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===buttons.at(-1)){e.preventDefault();buttons[0]?.focus();}}};
   addEventListener('keydown',key);return()=>removeEventListener('keydown',key);
  },[mobileOpen]);
- function navigate(key,query=''){location.hash=key;setPage(key);setIntent(query);setMobileOpen(false);document.querySelector('.owner-content')?.scrollTo({top:0});}
+ function navigate(key,query=''){location.hash=key;setPage(key);setIntent(query);setMobileOpen(false);document.querySelector('.owner-content')?.scrollTo({top:0});loadOwnerData(true);}
  function notify(message){setToast(message);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),6000);}
  function toggle(){if(mobile)setMobileOpen(value=>!value);else setCompact(value=>!value);}
  async function login(identifier,password,remember){
@@ -193,6 +228,7 @@ export default function OwnerApp({ currentUser: propUser, onLogout }){
   setPage('login');
   location.hash='login';
  }
+ logoutRef.current=logout;
  if(!signedIn||page==='login')return <OwnerLogin onLogin={login}/>;
  let content;
  if(loading)content=<LoadingState label="Menyiapkan workspace Owner..." rows={6}/>;
