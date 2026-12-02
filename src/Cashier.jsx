@@ -32,6 +32,7 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
  const [storageWarning,setStorageWarning]=useState(false);
  const [conflict,setConflict]=useState(false);
  useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(draft));}catch{setStorageWarning(true);}},[draft,storageKey]);
+ useEffect(()=>{if(data.services.length&&!data.services.some(s=>Number(s.id)===selectedService))setSelectedService(Number((data.services[1]||data.services[0])?.id));},[data.services,selectedService]);
  const change=patch=>{setDraft(d=>({...d,...patch}));setError('');};
  const customer=data.customers.find(c=>Number(c.id)===Number(draft.customer_id));
  const items=draft.items.map(i=>({...i,subtotal:Math.round(Number(i.quantity)*Number(i.price))}));
