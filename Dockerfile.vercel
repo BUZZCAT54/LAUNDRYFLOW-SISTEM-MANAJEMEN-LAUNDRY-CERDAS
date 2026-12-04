@@ -28,8 +28,9 @@ COPY --from=frontend /app/public ./public
 RUN APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= composer dump-autoload --no-dev --optimize --no-interaction \
     && rm -f /usr/bin/composer \
     && mkdir -p /app/storage/framework/sessions /app/storage/framework/views /app/storage/framework/cache/data /app/storage/logs /tmp/views \
-    && chown -R www-data:www-data /app/storage /app/bootstrap/cache \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache /tmp/views \
     && chmod -R 775 /app/storage /app/bootstrap/cache \
+    && chmod 1777 /tmp/views \
     && printf '%s\n' \
         '<VirtualHost *:80>' \
         '    DocumentRoot /app/public' \
@@ -42,7 +43,7 @@ RUN APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= composer dump-au
         '    CustomLog /dev/stdout combined' \
         '</VirtualHost>' > /etc/apache2/sites-available/000-default.conf
 
-RUN printf '#!/bin/sh\nset -e\nPORT="${PORT:-80}"\nmkdir -p /tmp/views\nsed -i "s/^Listen .*/Listen ${PORT}/" /etc/apache2/ports.conf\nsed -i "s/<VirtualHost \\*:.*>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf\nexec apache2-foreground\n' > /usr/local/bin/start-vercel \
+RUN printf '#!/bin/sh\nset -e\nPORT="${PORT:-80}"\nmkdir -p /tmp/views && chmod 1777 /tmp/views\nsed -i "s/^Listen .*/Listen ${PORT}/" /etc/apache2/ports.conf\nsed -i "s/<VirtualHost \\*:.*>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf\nexec apache2-foreground\n' > /usr/local/bin/start-vercel \
     && chmod +x /usr/local/bin/start-vercel
 
 EXPOSE 80
