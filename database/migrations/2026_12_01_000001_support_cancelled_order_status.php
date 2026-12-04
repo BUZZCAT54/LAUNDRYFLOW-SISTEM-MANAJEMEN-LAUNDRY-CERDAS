@@ -14,6 +14,9 @@ return new class extends Migration
         if (Schema::hasTable('orders')) {
             if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
                 DB::statement("ALTER TABLE `orders` MODIFY `status` ENUM('Diterima','Diproses','Selesai','Diambil','Dibatalkan') NOT NULL DEFAULT 'Diterima'");
+            } elseif (DB::getDriverName() === 'pgsql') {
+                DB::statement('ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check');
+                DB::statement("ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN ('Diterima','Diproses','Selesai','Diambil','Dibatalkan'))");
             }
 
             DB::table('orders')
@@ -25,9 +28,15 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasTable('orders') && in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
-            DB::table('orders')->where('status', 'Dibatalkan')->update(['status' => 'Diterima']);
-            DB::statement("ALTER TABLE `orders` MODIFY `status` ENUM('Diterima','Diproses','Selesai','Diambil') NOT NULL DEFAULT 'Diterima'");
+        if (Schema::hasTable('orders')) {
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+                DB::table('orders')->where('status', 'Dibatalkan')->update(['status' => 'Diterima']);
+                DB::statement("ALTER TABLE `orders` MODIFY `status` ENUM('Diterima','Diproses','Selesai','Diambil') NOT NULL DEFAULT 'Diterima'");
+            } elseif (DB::getDriverName() === 'pgsql') {
+                DB::table('orders')->where('status', 'Dibatalkan')->update(['status' => 'Diterima']);
+                DB::statement('ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check');
+                DB::statement("ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN ('Diterima','Diproses','Selesai','Diambil'))");
+            }
         }
     }
 };

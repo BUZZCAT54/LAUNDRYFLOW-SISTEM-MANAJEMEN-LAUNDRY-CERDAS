@@ -20,3 +20,5 @@ backend/storage/framework/sessions/*
 backend/storage/framework/views/*
 backend/bootstrap/cache/*.php
 
+.vercel
+.env*

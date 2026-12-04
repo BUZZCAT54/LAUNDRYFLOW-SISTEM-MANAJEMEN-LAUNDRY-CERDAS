@@ -15,11 +15,17 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort()
-    ))),
+    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', implode(',', array_filter([
+        'localhost',
+        'localhost:3000',
+        '127.0.0.1',
+        '127.0.0.1:8000',
+        '::1',
+        ltrim((string) Sanctum::currentApplicationUrlWithPort(), ',') ?: null,
+        env('VERCEL_URL'),
+        env('VERCEL_BRANCH_URL'),
+        env('VERCEL_PROJECT_PRODUCTION_URL'),
+    ])))),
 
     /*
     |--------------------------------------------------------------------------
