@@ -101,10 +101,28 @@ class WhatsAppNotificationService
         $isUnpaid = ($order->payment_status === 'unpaid') || ($order->method === 'later');
         $paymentNotice = $isUnpaid ? "• Status Pembayaran: *BELUM BAYAR (Silakan bayar saat ambil)*\n" : "• Status Pembayaran: *Lunas*\n";
 
+        $uiSettings = [];
+        if (!empty($settings['owner_settings_ui'])) {
+            $decodedUi = json_decode((string)$settings['owner_settings_ui'], true);
+            if (is_array($decodedUi)) {
+                $uiSettings = $decodedUi;
+            }
+        }
+        $customTemplate = trim((string)($uiSettings['notifications']['template'] ?? ''));
+        $defaultTemplate = 'Halo {pelanggan}, pesanan {nota} sudah selesai dan siap diambil di {usaha}. Terima kasih!';
+        $headline = ($customTemplate !== '' && $customTemplate !== $defaultTemplate)
+            ? strtr($customTemplate, [
+                '{pelanggan}' => $order->customer_name,
+                '{nota}' => $order->number,
+                '{usaha}' => $storeName,
+            ])
+            : "Cucian Anda di *{$storeName}* dengan No. Nota *{$order->number}* sudah *SELESAI* dan siap diambil!";
+
         $message = "*{$storeName}*\n"
             . "{$storeAddress}\n\n"
             . "Halo *{$order->customer_name}*,\n\n"
-            . "Cucian Anda di *{$storeName}* dengan No. Nota *{$order->number}* sudah *SELESAI* dan siap diambil!\n"
+            . "{$headline}\n"
+            . "• No. Nota: *{$order->number}*\n"
             . "• Total: *{$totalFormatted}*\n"
             . "• Status: *Siap Diambil*\n"
             . $paymentNotice . "\n"
@@ -134,15 +152,18 @@ class WhatsAppNotificationService
         }
 
         $isValidPhone = !empty($cleanPhone) && (bool)preg_match('/^628[1-9][0-9]{7,11}$/D', $cleanPhone);
-        $waMeUrl = !empty($cleanPhone) ? "https://wa.me/{$cleanPhone}?text=" . rawurlencode($message) : null;
+        $waMeUrl = $isValidPhone ? "https://wa.me/{$cleanPhone}?text=" . rawurlencode($message) : null;
 
         $settings = BusinessSetting::allAsArray();
         $gatewayEnabled = !empty($settings['whatsapp_enabled']) && $settings['whatsapp_enabled'] === '1';
         $gatewayUrl = trim($settings['whatsapp_gateway_url'] ?? '');
         $apiKey = trim($settings['whatsapp_api_key'] ?? '');
+        $hasValidGatewayUrl = !empty($gatewayUrl)
+            && (bool)filter_var($gatewayUrl, FILTER_VALIDATE_URL)
+            && (bool)preg_match('/^https?:\/\//i', $gatewayUrl);
 
         // Kasus 1: Gateway belum aktif/belum dikonfigurasi
-        if (!$gatewayEnabled || empty($gatewayUrl)) {
+        if (!$gatewayEnabled || !$hasValidGatewayUrl) {
             $log = WhatsappLog::create([
                 'order_id' => $order->id,
                 'phone' => $phone,
@@ -166,6 +187,37 @@ class WhatsAppNotificationService
                 'message' => 'WhatsApp belum terhubung.',
                 'wa_url' => $waMeUrl,
                 'phone_valid' => $isValidPhone,
+                'clean_phone' => $cleanPhone,
+                'log_id' => $log->id,
+            ];
+        }
+
+        // Kasus 1b: Nomor WhatsApp pelanggan tidak valid meski gateway aktif
+        if (!$isValidPhone) {
+            $errText = 'Nomor WhatsApp pelanggan tidak valid (harus format Indonesia 08.../628...).';
+            $log = WhatsappLog::create([
+                'order_id' => $order->id,
+                'phone' => $phone,
+                'type' => $type,
+                'payload' => $message,
+                'status' => 'failed',
+                'error_message' => $errText,
+                'sent_at' => null,
+                'created_at' => now(),
+            ]);
+
+            Notification::create([
+                'order_id' => $order->id,
+                'status' => 'failed',
+                'message' => $errText,
+                'created_at' => now(),
+            ]);
+
+            return [
+                'status' => 'failed',
+                'message' => $errText,
+                'wa_url' => null,
+                'phone_valid' => false,
                 'clean_phone' => $cleanPhone,
                 'log_id' => $log->id,
             ];

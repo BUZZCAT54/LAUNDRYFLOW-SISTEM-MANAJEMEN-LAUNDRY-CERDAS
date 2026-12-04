@@ -1,20 +1,23 @@
 import React,{useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {CalendarDays,ChevronRight,Clock3,Download,Eye,FileText,HandCoins,MoreHorizontal,Plus,Printer,Search} from 'lucide-react';
+import {CalendarDays,Check,ChevronRight,Clock3,Download,Eye,FileText,HandCoins,MessageCircle,MoreHorizontal,Plus,Printer,Search} from 'lucide-react';
 import {Button,EmptyState,Input,Modal,Select} from './ui';
 import {Metric,PageBanner,Pagination,Panel,PrototypeFooter,buildDateSeries,buildHourlySeries} from './OwnerComponents';
 import ReceiptPreview,{ReceiptPaper} from './ReceiptPreview';
 import {dateLabel,money} from './mockData';
+import {openWhatsAppUrl} from '../lib';
 import {downloadReceipt} from '../../src/receiptPdf';
 import {ownerApi} from './api';
 
 const RECEIPT_STATUS_CLASS={Diterima:'is-diterima',Diproses:'is-diproses',Selesai:'is-selesai',Diambil:'is-diambil',Dibatalkan:'is-dibatalkan'};
+const NEXT_ORDER_STATUS={Diterima:'Diproses',Diproses:'Selesai',Selesai:'Diambil'};
+const NEXT_STATUS_LABEL={Diproses:'Mulai Proses',Selesai:'Tandai Selesai',Diambil:'Tandai Diambil'};
 
 export default function OwnerReceipts({receipts,setReceipts,activities,setActivities,settings,currentUser,demo=false,notify,initialQuery=''}){
  const todayStr=new Date().toISOString().slice(0,10),monthPrefix=todayStr.slice(0,7);
  const blank={search:'',period:'all',method:'Semua',status:'Semua',from:'',to:''};
  const [draft,setDraft]=useState({...blank,search:initialQuery}),[filters,setFilters]=useState({...blank,search:initialQuery}),[page,setPage]=useState(1),[selectedId,setSelectedId]=useState(null);
- const [error,setError]=useState(''),[pdfBusy,setPdfBusy]=useState(false),[detailOpen,setDetailOpen]=useState(false),[activityOpen,setActivityOpen]=useState(false),[options,setOptions]=useState(null),[printReceipt,setPrintReceipt]=useState(null);
+ const [error,setError]=useState(''),[pdfBusy,setPdfBusy]=useState(false),[statusBusy,setStatusBusy]=useState(false),[detailOpen,setDetailOpen]=useState(false),[activityOpen,setActivityOpen]=useState(false),[options,setOptions]=useState(null),[printReceipt,setPrintReceipt]=useState(null);
  useEffect(()=>{setDraft(values=>({...values,search:initialQuery}));setFilters(values=>({...values,search:initialQuery}));setPage(1);},[initialQuery]);
  const filtered=receipts.filter(row=>{
   const text=`${row.number} ${row.customer}`.toLowerCase();
@@ -57,6 +60,40 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
   setPrintReceipt(receipt);setOptions(null);
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));
   await logBackend('print',receipt);
+ }
+ async function advanceStatus(receipt){
+  const nextStatus=NEXT_ORDER_STATUS[receipt?.status];
+  if(!nextStatus||statusBusy)return;
+  setStatusBusy(true);setError('');
+  try{
+   const res=await ownerApi(`/orders/${receipt.id}/status`,{status:nextStatus});
+   const updated=res?.order;
+   if(updated){
+    setReceipts(rows=>rows.map(r=>r.id===receipt.id?{...r,status:updated.status}:r));
+    setOptions(prev=>prev?.id===receipt.id?{...prev,status:updated.status}:prev);
+   }
+   const waInfo=updated?.whatsapp;
+   if(nextStatus==='Selesai'&&waInfo){
+    if(waInfo.status==='sent')notify('Status menjadi Selesai & notifikasi WhatsApp terkirim otomatis.');
+    else if(waInfo.wa_url&&waInfo.phone_valid!==false){
+     const opened=openWhatsAppUrl(waInfo.wa_url);
+     notify(opened?'Status menjadi Selesai. WhatsApp siap diambil dibuka untuk pelanggan.':'Status menjadi Selesai. Tekan Kirim WhatsApp untuk membuka pesan pelanggan.');
+    }else notify('Status menjadi Selesai. Nomor WhatsApp pelanggan tidak valid.');
+   }else notify(`Status ${receipt.number} diperbarui menjadi ${updated?.status||nextStatus}.`);
+  }catch(err){setError(err.message||'Gagal memperbarui status pesanan.');notify(err.message||'Gagal memperbarui status pesanan.');}
+  finally{setStatusBusy(false);}
+ }
+ async function sendWhatsApp(receipt){
+  if(!receipt||statusBusy)return;
+  setStatusBusy(true);setError('');
+  try{
+   const type=receipt.status==='Selesai'?'status_ready':'receipt';
+   const res=await ownerApi(`/orders/${receipt.id}/send-whatsapp`,{type});
+   if(res.status==='sent')notify(res.message||'Notifikasi WhatsApp terkirim.');
+   else if(res.wa_url){openWhatsAppUrl(res.wa_url);notify(`WhatsApp dibuka untuk ${receipt.customer}.`);}
+   else notify('Nomor WhatsApp pelanggan tidak valid atau format salah.');
+  }catch(err){setError(err.message||'Gagal mengirim notifikasi WhatsApp.');}
+  finally{setStatusBusy(false);setOptions(null);}
  }
  const activityKind=item=>{if(item.type==='print'||item.type==='Struk Dicetak Ulang')return 'print';if(item.type==='download'||item.type==='Struk Diunduh PDF')return 'download';return 'view';};
  const activityTitle=item=>{if(item.type==='print'||item.type==='Struk Dicetak Ulang')return `Cetak ulang nota ${item.number}`;if(item.type==='download'||item.type==='Struk Diunduh PDF')return `Download PDF nota ${item.number}`;return `Lihat detail nota ${item.number}`;};
@@ -105,8 +142,8 @@ export default function OwnerReceipts({receipts,setReceipts,activities,setActivi
    <ReceiptPreview receipt={selected} settings={settings} pdfBusy={pdfBusy} onPdf={()=>pdf(selected)} onPrint={()=>print(selected)} onDetail={()=>view(selected,true)}/>
   </div>
   <PrototypeFooter/>
-  <Modal open={detailOpen&&!!selected} onClose={()=>setDetailOpen(false)} title="Detail nota" description="Rincian transaksi dan pembayaran nota." footer={<><Button variant="secondary" onClick={()=>setDetailOpen(false)}>Tutup</Button><Button icon={Download} loading={pdfBusy} onClick={()=>pdf(selected)}>Download PDF</Button></>}>{selected&&<ReceiptPaper receipt={selected} settings={settings}/>}</Modal>
-  <Modal open={!!options} onClose={()=>setOptions(null)} title={options?.number||'Opsi nota'} description="Pilih tindakan untuk nota transaksi ini."><div className="ow-options-list"><Button variant="secondary" icon={Eye} onClick={()=>{view(options,true);setOptions(null);}}>Lihat Detail</Button><Button variant="secondary" icon={Printer} onClick={()=>print(options)}>Cetak Ulang</Button><Button variant="secondary" icon={Download} loading={pdfBusy} onClick={()=>{pdf(options);setOptions(null);}}>Download PDF</Button></div></Modal>
+  <Modal open={detailOpen&&!!selected} onClose={()=>setDetailOpen(false)} title="Detail nota" description="Rincian transaksi dan pembayaran nota." footer={<><Button variant="secondary" onClick={()=>setDetailOpen(false)}>Tutup</Button>{NEXT_ORDER_STATUS[selected?.status]&&<Button variant="secondary" icon={Check} loading={statusBusy} onClick={()=>advanceStatus(selected)}>{NEXT_STATUS_LABEL[NEXT_ORDER_STATUS[selected.status]]}</Button>}<Button variant="secondary" icon={MessageCircle} loading={statusBusy} onClick={()=>sendWhatsApp(selected)}>Kirim WhatsApp</Button><Button icon={Download} loading={pdfBusy} onClick={()=>pdf(selected)}>Download PDF</Button></>}>{selected&&<ReceiptPaper receipt={selected} settings={settings}/>}</Modal>
+  <Modal open={!!options} onClose={()=>setOptions(null)} title={options?.number||'Opsi nota'} description="Pilih tindakan untuk nota transaksi ini."><div className="ow-options-list">{NEXT_ORDER_STATUS[options?.status]&&<Button icon={Check} loading={statusBusy} onClick={()=>advanceStatus(options)}>{NEXT_STATUS_LABEL[NEXT_ORDER_STATUS[options.status]]}</Button>}<Button variant="secondary" icon={MessageCircle} loading={statusBusy} onClick={()=>sendWhatsApp(options)}>Kirim WhatsApp</Button><Button variant="secondary" icon={Eye} onClick={()=>{view(options,true);setOptions(null);}}>Lihat Detail</Button><Button variant="secondary" icon={Printer} onClick={()=>print(options)}>Cetak Ulang</Button><Button variant="secondary" icon={Download} loading={pdfBusy} onClick={()=>{pdf(options);setOptions(null);}}>Download PDF</Button></div></Modal>
   <Modal open={activityOpen} onClose={()=>setActivityOpen(false)} title="Semua Aktivitas Nota" description="Riwayat cetak ulang dan unduhan PDF yang tersimpan di basis data." footer={<Button variant="secondary" onClick={()=>setActivityOpen(false)}>Tutup</Button>}>{activityList(50)}</Modal>
   {printReceipt&&createPortal(<div id="owner-print-area"><ReceiptPaper receipt={printReceipt} settings={settings}/></div>,document.body)}
  </div>;

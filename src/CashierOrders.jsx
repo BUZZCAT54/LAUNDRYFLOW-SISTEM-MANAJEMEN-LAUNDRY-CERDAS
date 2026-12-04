@@ -4,7 +4,7 @@ import {
  ArrowDownUp,CalendarDays,Check,CheckCircle2,Clock3,Download,Eye,
  FileText,MessageCircle,MoreVertical,Package,Plus,Printer,Search,ShoppingBag
 } from 'lucide-react';
-import {api,dateText,localPhone,methodName,quantity,rupiah,statuses} from './lib';
+import {api,dateText,localPhone,methodName,openWhatsAppUrl,quantity,rupiah,statuses} from './lib';
 import {inPeriod,weeklyActivity} from './insights';
 import {Empty,ErrorBox,Status} from './components';
 import {Pagination,ServiceName} from './ReferenceUI';
@@ -113,7 +113,7 @@ export default function CashierOrders({data,onSelect,print,go}) {
   setMenu(null);
   try{
    const r=await api('/orders/'+order.id+'/send-whatsapp',{type:order.status==='Selesai'?'status_ready':'receipt'});
-   if(r.wa_url)window.open(r.wa_url,'_blank','noopener,noreferrer');
+   if(r.wa_url&&r.status!=='sent')openWhatsAppUrl(r.wa_url);
   }catch(e){console.error(e);}
  }
  function excel(){

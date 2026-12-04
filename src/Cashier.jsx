@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react';
 import {UserRound,Phone,Hash,Plus,Trash2,Minus,FileText,Wallet,Banknote,QrCode,Zap,Clock3,Shirt,Check,UserPlus,ArrowRight,Printer,RotateCcw,MessageCircle,ExternalLink,Clock} from 'lucide-react';
-import {api,rupiah,localPhone,methodName} from './lib';
+import {api,rupiah,localPhone,methodName,openWhatsAppUrl} from './lib';
 import {Modal,Receipt,ReceiptDecoration,ErrorBox} from './components';
 import {ReferenceBanner} from './ReferenceUI';
 import './cashier-reference.css';
@@ -68,17 +68,7 @@ export default function Cashier({data,user,onOrder,onCustomer,print,toast}) {
     const createdOrder=response.order;
     onOrder(createdOrder);
     const waUrl=createdOrder?.whatsapp?.wa_url;
-    let waOpened=false;
-    if(waUrl){
-      try{
-        const win=window.open(waUrl,'_blank','noopener,noreferrer');
-        if(win&&!win.closed){
-          waOpened=true;
-        }
-      }catch(err){
-        waOpened=false;
-      }
-    }
+    const waOpened=createdOrder?.whatsapp?.status!=='sent'&&openWhatsAppUrl(waUrl);
     setSuccess({...createdOrder,_waOpened:waOpened});
     setConfirmPayment(false);
     setDraft(blank());

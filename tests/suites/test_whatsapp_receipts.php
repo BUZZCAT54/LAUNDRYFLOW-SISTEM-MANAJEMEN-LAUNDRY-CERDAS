@@ -85,6 +85,7 @@ assertTest("Login kasir berhasil (HTTP 200)", $loginKasir['status'] === 200 && (
 // 3. Pastikan konfigurasi WhatsApp gateway dalam keadaan unconfigured/disabled untuk uji resiliensi
 $origWaEnabled = BusinessSetting::where('key', 'whatsapp_enabled')->value('value');
 $origWaUrl = BusinessSetting::where('key', 'whatsapp_gateway_url')->value('value');
+$origWaApiKey = BusinessSetting::where('key', 'whatsapp_api_key')->value('value');
 
 BusinessSetting::updateOrCreate(['key' => 'whatsapp_enabled'], ['value' => '0']);
 BusinessSetting::updateOrCreate(['key' => 'whatsapp_gateway_url'], ['value' => '']);
@@ -157,6 +158,13 @@ assertTest("Transisi status ke Diproses sukses (HTTP 200)", $statusProses['statu
 
 $statusSelesai = callApp("/api/orders/{$orderId}/status", 'POST', ['status' => 'Selesai'], $kasirCookies);
 assertTest("Transisi status ke Selesai sukses (HTTP 200)", $statusSelesai['status'] === 200 && ($statusSelesai['json']['order']['status'] ?? '') === 'Selesai');
+assertTest("Response updateStatus Selesai menyertakan info whatsapp + wa_url", isset($statusSelesai['json']['order']['whatsapp']) && str_starts_with($statusSelesai['json']['order']['whatsapp']['wa_url'] ?? '', 'https://wa.me/62'));
+assertTest("Pesan status_ready memuat nomor nota, total tagihan, status Siap Diambil, dan tautan /nota/", (function () use ($statusSelesai, $orderNumber) {
+    $waUrl = $statusSelesai['json']['order']['whatsapp']['wa_url'] ?? '';
+    parse_str(parse_url($waUrl, PHP_URL_QUERY) ?: '', $q);
+    $txt = $q['text'] ?? '';
+    return str_contains($txt, $orderNumber) && str_contains($txt, 'SELESAI') && str_contains($txt, 'Siap Diambil') && str_contains($txt, '/nota/');
+})());
 
 // 9. Cek apakah trigger status_ready tercatat di whatsapp_logs
 $statusReadyLog = WhatsappLog::where('order_id', $orderId)->where('type', 'status_ready')->latest()->first();
@@ -182,11 +190,18 @@ assertTest("Fallback wa_url tetap tersedia saat gateway gagal", !empty($failedGa
 $failedLog = WhatsappLog::where('order_id', $orderId)->where('status', 'failed')->latest()->first();
 assertTest("Kegagalan gateway dicatat di database dengan pesan error", $failedLog !== null && !empty($failedLog->error_message));
 
+// 11b. URL non-HTTP placeholder (mis. 'admin') meski whatsapp_enabled=1 tetap dianggap not_configured
+BusinessSetting::updateOrCreate(['key' => 'whatsapp_enabled'], ['value' => '1']);
+BusinessSetting::updateOrCreate(['key' => 'whatsapp_gateway_url'], ['value' => 'admin']);
+$placeholderRes = callApp("/api/orders/{$orderId}/send-whatsapp", 'POST', ['type' => 'status_ready'], $kasirCookies);
+assertTest("URL placeholder non-HTTP tidak memicu HTTP request error dan dicatat not_configured", ($placeholderRes['json']['status'] ?? '') === 'not_configured');
+
 // Kembalikan business setting ke semula
 BusinessSetting::updateOrCreate(['key' => 'whatsapp_enabled'], ['value' => $origWaEnabled ?? '0']);
 BusinessSetting::updateOrCreate(['key' => 'whatsapp_gateway_url'], ['value' => $origWaUrl ?? '']);
+BusinessSetting::updateOrCreate(['key' => 'whatsapp_api_key'], ['value' => $origWaApiKey ?? '']);
 
-// 12. Role Owner juga dapat mengakses receipt dan send-whatsapp
+// 12. Role Owner juga dapat mengakses receipt, updateStatus -> Selesai, dan send-whatsapp
 $ownerLogin = callApp('/api/login', 'POST', [
     'username' => 'owner',
     'password' => 'OwnerSyaqil!2026',
@@ -197,6 +212,20 @@ assertTest("Owner memiliki akses ke receipt order (HTTP 200)", $ownerReceipt['st
 
 $ownerWa = callApp("/api/orders/{$orderId}/send-whatsapp", 'POST', ['type' => 'receipt'], $ownerCookies);
 assertTest("Owner memiliki akses ke send-whatsapp order (HTTP 200)", $ownerWa['status'] === 200, "Status: {$ownerWa['status']}");
+
+$ownerOrderPayload = [
+    'customer_id' => $customerId,
+    'items' => [['service_id' => $serviceId, 'quantity' => 1.0, 'category' => 'Kiloan']],
+    'method' => 'cash',
+    'paid' => $servicePrice,
+    'expected_total' => $servicePrice,
+    'request_key' => 'test-owner-wa-' . bin2hex(random_bytes(8)),
+];
+$ownerCreateRes = callApp('/api/orders', 'POST', $ownerOrderPayload, $ownerCookies);
+$ownerOrderId = $ownerCreateRes['json']['order']['id'] ?? 0;
+callApp("/api/orders/{$ownerOrderId}/status", 'POST', ['status' => 'Diproses'], $ownerCookies);
+$ownerSelesaiRes = callApp("/api/orders/{$ownerOrderId}/status", 'POST', ['status' => 'Selesai'], $ownerCookies);
+assertTest("Owner dapat memajukan status ke Selesai dan menerima payload whatsapp", $ownerSelesaiRes['status'] === 200 && isset($ownerSelesaiRes['json']['order']['whatsapp']['wa_url']));
 
 echo "\n============================================\n";
 echo "HASIL PENGUJIAN MODUL 5:\n";

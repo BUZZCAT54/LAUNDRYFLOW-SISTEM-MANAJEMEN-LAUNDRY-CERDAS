@@ -239,12 +239,17 @@ class OrderController extends Controller
         }
 
         // Jika status berubah menjadi Selesai, kirim notifikasi WhatsApp siap diambil secara resilien
+        $waResult = null;
         if ($newStatus === 'Selesai') {
-            $this->waService->sendStatusReadyNotification($order);
+            $waResult = $this->waService->sendStatusReadyNotification($order);
         }
 
         $order->load(['items', 'history.user', 'latestNotification', 'cashier']);
-        return response()->json(['order' => $order->toFrontendArray()]);
+        $orderArray = $order->toFrontendArray();
+        if ($waResult !== null) {
+            $orderArray['whatsapp'] = $waResult;
+        }
+        return response()->json(['order' => $orderArray]);
     }
 
     /**

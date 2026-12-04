@@ -39,3 +39,7 @@ export async function api(path,body,{timeout=15000,method}={}) {
 }
 export const statuses=['Diterima','Diproses','Selesai','Diambil'];
 export const methodName={cash:'Tunai',qris:'QRIS',transfer:'Transfer',later:'Bayar Nanti'};
+export function openWhatsAppUrl(waUrl){
+ if(!waUrl||typeof window==='undefined')return false;
+ try{const win=window.open(waUrl,'_blank','noopener,noreferrer');return Boolean(win&&!win.closed);}catch{return false;}
+}
