@@ -6,9 +6,8 @@ Aplikasi manajemen laundry terpadu untuk **Syaqil Laundry Ekspres** yang menggab
 
 ## Video Promo
 
-[![Video Promo Syaqil Laundry — Kasir & Owner Terpadu](docs/media/syaqil-laundry-promo.gif)](docs/media/syaqil-laundry-promo.mp4)
 
-> Klik pratinjau di atas untuk membuka [`syaqil-laundry-promo.mp4`](docs/media/syaqil-laundry-promo.mp4) (1080p Full HD + audio, 30 detik), atau [putar / unduh raw MP4](https://github.com/BUZZCAT54/LAUNDRYFLOW-SISTEM-MANAJEMEN-LAUNDRY-CERDAS/raw/main/docs/media/syaqil-laundry-promo.mp4).
+Uploading syaqil-laundry-promo.mp4…
 
 ---
 
