@@ -4,6 +4,14 @@ Aplikasi manajemen laundry terpadu untuk **Syaqil Laundry Ekspres** yang menggab
 
 ---
 
+## Video Promo
+
+[![Video Promo Syaqil Laundry — Kasir & Owner Terpadu](docs/media/syaqil-laundry-promo.gif)](docs/media/syaqil-laundry-promo.mp4)
+
+> Klik pratinjau di atas untuk membuka [`syaqil-laundry-promo.mp4`](docs/media/syaqil-laundry-promo.mp4) (1080p Full HD + audio, 30 detik), atau [putar / unduh raw MP4](https://github.com/BUZZCAT54/LAUNDRYFLOW-SISTEM-MANAJEMEN-LAUNDRY-CERDAS/raw/main/docs/media/syaqil-laundry-promo.mp4).
+
+---
+
 ## Ringkasan Teknis
 
 - **Backend:** PHP `^8.1`, Laravel `^10.10`, Laravel Sanctum `^3.3` (autentikasi sesi + CSRF + RBAC `cashier` & `owner`), zona waktu default `Asia/Jakarta`
@@ -130,7 +138,7 @@ app/                 Backend Laravel (Controllers, Models, Middleware, Services)
 bootstrap/           Bootstrap kernel Laravel
 config/              Konfigurasi Laravel (auth, cors, database, sanctum, dll)
 database/            Migrasi skema dan seeder database (syaqil_laundry)
-docs/                Dokumentasi arsitektur, alur sistem, wireframe, dan aset
+docs/                Dokumentasi arsitektur, alur sistem, wireframe, media promo, dan aset
 public/              Web root Laravel & hasil build Vite (index.html, assets/)
 resources/           Blade view Laravel (public_receipt.blade.php, welcome.blade.php)
 routes/              Definisi rute API (/api/*) dan rute web SPA + publik (/nota/{token})
