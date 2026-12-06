@@ -7,7 +7,10 @@ Aplikasi manajemen laundry terpadu untuk **Syaqil Laundry Ekspres** yang menggab
 ## Video Promo
 
 
-Uploading syaqil-laundry-promo.mp4…
+
+
+https://github.com/user-attachments/assets/73c05624-e8eb-4a61-a67f-4ce067a2da77
+
 
 ---
 
