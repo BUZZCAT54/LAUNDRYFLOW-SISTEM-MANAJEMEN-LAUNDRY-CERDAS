@@ -86,6 +86,10 @@ foreach (glob($root . "/src/{,*/}*", GLOB_BRACE) as $srcFile) {
         $addMatches(file_get_contents($srcFile));
     }
 }
+// Include dynamically-templated Owner banner sprites from src/owner/OwnerComponents.jsx
+foreach (["dashboard", "employees", "services", "customers", "receipts"] as $ownerSprite) {
+    $needed["owner-" . $ownerSprite . "-reference.png"] = true;
+}
 
 $queue = array_keys($needed);
 while ($file = array_shift($queue)) {
