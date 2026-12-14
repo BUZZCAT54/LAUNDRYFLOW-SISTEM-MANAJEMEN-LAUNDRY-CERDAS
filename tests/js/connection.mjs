@@ -25,5 +25,11 @@ try {
  await assert.rejects(api('/session',undefined,{timeout:10}),error=>error.connection===true);
  globalThis.fetch=async()=>new Response(JSON.stringify({user:null,csrf:'valid'}),{status:200});
  assert.equal((await api('/session')).csrf,'valid');
- console.log('PASS: transport failures, timeout, invalid response, validation, and no payment replay');
+ let deleteInit=null;
+ globalThis.fetch=async(_url,init)=>{deleteInit=init;return new Response(JSON.stringify({ok:true}),{status:200});};
+ assert.equal((await api('/owner/expenses/7',undefined,{method:'DELETE'})).ok,true);
+ assert.equal(deleteInit.method,'POST','DELETE must spoof via POST for shared hosting compatibility');
+ assert.equal(deleteInit.headers['X-HTTP-Method-Override'],'DELETE');
+ assert.equal(JSON.parse(deleteInit.body)._method,'DELETE');
+ console.log('PASS: transport failures, timeout, invalid response, validation, method spoofing, and no payment replay');
 } finally {globalThis.fetch=originalFetch;delete globalThis.window;delete globalThis.CustomEvent;}

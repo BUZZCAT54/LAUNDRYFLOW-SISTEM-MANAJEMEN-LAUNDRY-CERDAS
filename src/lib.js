@@ -9,17 +9,22 @@ export async function api(path,body,{timeout=15000,method}={}) {
  const timer=setTimeout(()=>controller.abort(),timeout);
  try {
   const url=path.startsWith('http')?path:API_BASE+path;
+  const requestedMethod=(method||(body===undefined?'GET':'POST')).toUpperCase();
+  // Spoof PUT/PATCH/DELETE over POST so shared hosts like InfinityFree do not return 403/405.
+  const spoofMethod=['PUT','PATCH','DELETE'].includes(requestedMethod);
+  const payload=body!==undefined?body:(spoofMethod?{_method:requestedMethod}:undefined);
   const res=await fetch(url,{
    signal:controller.signal,
-   method:method||(body===undefined?'GET':'POST'),
+   method:spoofMethod?'POST':requestedMethod,
    credentials:'include',
    headers:{
     'Accept':'application/json',
     'X-Requested-With':'XMLHttpRequest',
     'Content-Type':'application/json',
     'X-CSRF-Token':csrf,
+    ...(spoofMethod?{'X-HTTP-Method-Override':requestedMethod}:{}),
    },
-   ...(body!==undefined?{body:JSON.stringify(body)}:{})
+   ...(payload!==undefined?{body:JSON.stringify(payload)}:{})
   });
   const data=await res.json();
   if(!res.ok) { const error=new Error(data.error||data.message||'Permintaan gagal.'); error.status=res.status; error.code=data.code; error.connection=res.status>=500; throw error; }
