@@ -28,6 +28,14 @@ mkdir -p "$STAGE_DIR/public/assets" \
   "$STAGE_DIR/storage/framework/views" \
   "$STAGE_DIR/storage/logs"
 
+# Keep empty runtime directories intact when web extractors (e.g. MonstaFTP) skip empty folders.
+touch \
+  "$STAGE_DIR/storage/app/public/.gitkeep" \
+  "$STAGE_DIR/storage/framework/cache/data/.gitkeep" \
+  "$STAGE_DIR/storage/framework/sessions/.gitkeep" \
+  "$STAGE_DIR/storage/framework/views/.gitkeep" \
+  "$STAGE_DIR/storage/logs/.gitkeep"
+
 echo "==> Copying Laravel backend..."
 cp -a app config database resources routes artisan composer.json composer.lock "$STAGE_DIR/"
 cp -a bootstrap/app.php "$STAGE_DIR/bootstrap/"
@@ -129,6 +137,9 @@ cat > "$STAGE_DIR/.htaccess" <<'EOF'
     # Block direct web access to Laravel internals
     RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|vendor)(/|$) - [F,L]
     RewriteRule ^(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js|README\.md|AGENTS\.md|SECURITY\.md)$ - [F,L]
+
+    # Route root "/" directly to public/index.php (prevents directory-index 403 on shared hosts)
+    RewriteRule ^$ public/index.php [L]
 
     # Route all remaining requests into public/ (except .well-known)
     RewriteCond %{REQUEST_URI} !^/\.well-known(/|$)
