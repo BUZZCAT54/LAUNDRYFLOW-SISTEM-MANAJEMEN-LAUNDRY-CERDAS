@@ -44,6 +44,19 @@ require __DIR__.'/../vendor/autoload.php';
 |
 */
 
+foreach ([
+    '/../storage/app/public',
+    '/../storage/framework/cache/data',
+    '/../storage/framework/sessions',
+    '/../storage/framework/views',
+    '/../storage/logs',
+] as $__storageDir) {
+    if (!is_dir(__DIR__.$__storageDir)) {
+        @mkdir(__DIR__.$__storageDir, 0775, true);
+    }
+}
+unset($__storageDir);
+
 $app = require_once __DIR__.'/../bootstrap/app.php';
 
 $kernel = $app->make(Kernel::class);
