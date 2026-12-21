@@ -41,7 +41,7 @@ jobs:
       - name: Build InfinityFree bundle
         run: bash scripts/build-infinityfree.sh
 
-      - name: Prepare FTP settings and .env
+      - name: Check FTP secrets and prepare .env
         id: ftp
         env:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -51,54 +51,25 @@ jobs:
           if [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::warning::FTP_USERNAME or FTP_PASSWORD secret is not set. Add them in Settings > Secrets and variables > Actions, then run this workflow."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          {
-            echo "exclude<<__FTP_EXCLUDE_EOF__"
-            echo "**/.git/**"
-            echo "**/.gitignore"
-            echo "**/node_modules/**"
-            echo "vendor/**"
-            echo ".ftp-vendor-lock.sha256"
-            echo "storage/logs/*.log"
-            echo "storage/framework/sessions/[!.]*"
-            echo "storage/framework/cache/data/[!.]*"
-            echo "storage/framework/cache/data/[!.]*/**"
-            echo "storage/framework/views/*.php"
-            echo "storage/app/public/[!.]*"
-            echo "storage/app/public/[!.]*/**"
-            if [ -n "$INFINITYFREE_ENV" ]; then
-              printf '%s\n' "$INFINITYFREE_ENV" | tr -d '\r' > dist-infinityfree/htdocs/.env
-              echo "Using INFINITYFREE_ENV secret for dist-infinityfree/htdocs/.env" >&2
-            else
-              echo ".env"
-              echo "INFINITYFREE_ENV secret is empty; excluding .env to preserve server configuration" >&2
-            fi
-            echo "__FTP_EXCLUDE_EOF__"
-          } >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$INFINITYFREE_ENV" ]; then
+            printf '%s\n' "$INFINITYFREE_ENV" | tr -d '\r' > dist-infinityfree/htdocs/.env
+            echo "has_env=true" >> "$GITHUB_OUTPUT"
+            echo "Using INFINITYFREE_ENV secret for dist-infinityfree/htdocs/.env"
+          else
+            rm -f dist-infinityfree/htdocs/.env
+            echo "has_env=false" >> "$GITHUB_OUTPUT"
+            echo "INFINITYFREE_ENV secret is empty; preserving server .env"
+          fi
 
-      - name: Sync app & public assets via FTP
-        if: steps.ftp.outputs.ready == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
-        with:
-          server: ${{ secrets.FTP_SERVER || 'ftpupload.net' }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ${{ secrets.FTP_PROTOCOL || 'ftp' }}
-          security: loose
-          local-dir: dist-infinityfree/htdocs/
-          server-dir: ${{ secrets.FTP_SERVER_DIR || '/htdocs/' }}
-          state-name: .ftp-sync-app.json
-          timeout: 60000
-          exclude: ${{ steps.ftp.outputs.exclude }}
-
-      - name: Install lftp for batched vendor sync
+      - name: Install lftp
         if: steps.ftp.outputs.ready == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
-      - name: Sync vendor via lftp (parallel batches)
+      - name: Sync app, public assets, and vendor via lftp
         if: steps.ftp.outputs.ready == 'true'
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -106,6 +77,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+          HAS_ENV: ${{ steps.ftp.outputs.has_env }}
         run: |
           set -euo pipefail
           trap 'rm -f ~/.lftprc /tmp/vendor-lock.sha256' EXIT
@@ -115,16 +87,17 @@ jobs:
           SERVER_DIR="${FTP_SERVER_DIR:-/htdocs/}"
           [[ "$SERVER_DIR" == */ ]] || SERVER_DIR="${SERVER_DIR}/"
           [[ "$SERVER_DIR" == /* ]] || SERVER_DIR="/${SERVER_DIR}"
-
-          LOCAL_HASH="$(sha256sum dist-infinityfree/htdocs/composer.lock | awk '{print $1}')"
-          printf '%s\n' "$LOCAL_HASH" > /tmp/vendor-lock.sha256
+          TARGET_ROOT="${SERVER_DIR%/}"
+          [ -n "$TARGET_ROOT" ] || TARGET_ROOT="/"
 
           {
             echo "set cmd:fail-exit true"
-            echo "set net:max-retries 8"
-            echo "set net:reconnect-interval-base 5"
-            echo "set net:timeout 30"
+            echo "set net:max-retries 12"
+            echo "set net:reconnect-interval-base 3"
+            echo "set net:reconnect-interval-multiplier 1"
+            echo "set net:timeout 45"
             echo "set ftp:passive-mode true"
+            echo "set ftp:nop-interval 15"
             if [ "$PROTOCOL" = "ftps" ] || [ "$PROTOCOL" = "ftps-legacy" ]; then
               echo "set ftp:ssl-allow true"
               echo "set ftp:ssl-force true"
@@ -135,15 +108,37 @@ jobs:
           } > ~/.lftprc
 
           export LFTP_PASSWORD="$FTP_PASSWORD"
+
+          ENV_EXCLUDE=""
+          if [ "$HAS_ENV" != "true" ]; then
+            ENV_EXCLUDE="--exclude '^\.env$'"
+          fi
+
+          echo "==> Syncing app & public assets to ${SERVER_DIR}..."
+          lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
+          mirror -R --continue --ignore-time --parallel=2 --no-perms \
+            --exclude '^vendor/' \
+            --exclude '^\.ftp-' \
+            --exclude '^storage/logs/.*\.log$' \
+            --exclude '^storage/framework/sessions/[^.]' \
+            --exclude '^storage/framework/cache/data/[^.]' \
+            --exclude '^storage/framework/views/.*\.php$' \
+            --exclude '^storage/app/public/[^.]' \
+            ${ENV_EXCLUDE} \
+            dist-infinityfree/htdocs ${TARGET_ROOT}
+          bye
+          EOF
+
+          LOCAL_HASH="$(sha256sum dist-infinityfree/htdocs/composer.lock | awk '{print $1}')"
+          printf '%s\n' "$LOCAL_HASH" > /tmp/vendor-lock.sha256
           REMOTE_HASH="$(lftp -u "$FTP_USERNAME" --env-password "$SERVER" -e "cat ${SERVER_DIR}.ftp-vendor-lock.sha256; bye" 2>/dev/null | tr -d '[:space:]' || true)"
 
           if [ "$REMOTE_HASH" = "$LOCAL_HASH" ]; then
-            echo "vendor/ is already synced (composer.lock hash $LOCAL_HASH matches server)."
+            echo "==> vendor/ already up to date ($LOCAL_HASH)."
             exit 0
           fi
 
-          echo "Syncing vendor/ in 3 parallel batches (composer.lock hash: $LOCAL_HASH)..."
-
+          echo "==> Syncing vendor/ in 3 parallel batches ($LOCAL_HASH)..."
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
           set cmd:fail-exit false
           mkdir ${SERVER_DIR}vendor
@@ -151,18 +146,18 @@ jobs:
           mkdir ${SERVER_DIR}vendor/symfony
           mkdir ${SERVER_DIR}vendor/nesbot
           set cmd:fail-exit true
-          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/laravel ${SERVER_DIR}vendor/laravel
+          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/laravel ${SERVER_DIR}vendor/laravel
           bye
           EOF
 
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/symfony ${SERVER_DIR}vendor/symfony
-          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/nesbot ${SERVER_DIR}vendor/nesbot
+          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/symfony ${SERVER_DIR}vendor/symfony
+          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/nesbot ${SERVER_DIR}vendor/nesbot
           bye
           EOF
 
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --ignore-time --parallel=3 --no-perms --exclude '^laravel/' --exclude '^symfony/' --exclude '^nesbot/' dist-infinityfree/htdocs/vendor ${SERVER_DIR}vendor
+          mirror -R --continue --ignore-time --parallel=2 --no-perms --exclude '^laravel/' --exclude '^symfony/' --exclude '^nesbot/' dist-infinityfree/htdocs/vendor ${SERVER_DIR}vendor
           put /tmp/vendor-lock.sha256 -o ${SERVER_DIR}.ftp-vendor-lock.sha256
           bye
           EOF
