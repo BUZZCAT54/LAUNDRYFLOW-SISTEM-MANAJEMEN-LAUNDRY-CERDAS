@@ -1,0 +1,92 @@
+name: Deploy to InfinityFree (FTP)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-infinityfree
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build & FTP Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup PHP & Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, json, tokenizer, pdo, pdo_mysql, bcmath, fileinfo, openssl, curl, zip
+          tools: composer:v2
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Run frontend unit tests
+        run: npm run test:js
+
+      - name: Build InfinityFree bundle
+        run: bash scripts/build-infinityfree.sh
+
+      - name: Prepare FTP settings and .env
+        id: ftp
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          INFINITYFREE_ENV: ${{ secrets.INFINITYFREE_ENV }}
+        run: |
+          if [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::FTP_USERNAME or FTP_PASSWORD secret is not set. Add them in Settings > Secrets and variables > Actions, then run this workflow."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "exclude<<__FTP_EXCLUDE_EOF__"
+            echo "**/.git/**"
+            echo "**/.gitignore"
+            echo "**/node_modules/**"
+            echo "storage/logs/*.log"
+            echo "storage/framework/sessions/[!.]*"
+            echo "storage/framework/cache/data/[!.]*"
+            echo "storage/framework/cache/data/[!.]*/**"
+            echo "storage/framework/views/*.php"
+            echo "storage/app/public/[!.]*"
+            echo "storage/app/public/[!.]*/**"
+            if [ -n "$INFINITYFREE_ENV" ]; then
+              printf '%s\n' "$INFINITYFREE_ENV" | tr -d '\r' > dist-infinityfree/htdocs/.env
+              echo "Using INFINITYFREE_ENV secret for dist-infinityfree/htdocs/.env" >&2
+            else
+              echo ".env"
+              echo "INFINITYFREE_ENV secret is empty; excluding .env to preserve server configuration" >&2
+            fi
+            echo "__FTP_EXCLUDE_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sync dist-infinityfree/htdocs via FTP
+        if: steps.ftp.outputs.ready == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER || 'ftpupload.net' }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ secrets.FTP_PROTOCOL || 'ftp' }}
+          security: loose
+          local-dir: dist-infinityfree/htdocs/
+          server-dir: ${{ secrets.FTP_SERVER_DIR || '/htdocs/' }}
+          timeout: 60000
+          exclude: ${{ steps.ftp.outputs.exclude }}
