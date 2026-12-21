@@ -69,14 +69,14 @@ jobs:
         if: steps.ftp.outputs.ready == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp python3-pil
 
-      - name: Compress PNG assets over 2MB for InfinityFree FTP
+      - name: Compress PNG assets over 500KB for InfinityFree FTP
         if: steps.ftp.outputs.ready == 'true'
         run: |
           python3 - <<'PY'
           import pathlib
           from PIL import Image
           for p in pathlib.Path("dist-infinityfree/htdocs/public/assets").glob("*.png"):
-              if p.stat().st_size > 2_000_000:
+              if p.stat().st_size > 500_000:
                   before = p.stat().st_size
                   im = Image.open(p)
                   if im.mode not in ("P", "L"):
@@ -136,7 +136,7 @@ jobs:
 
           echo "==> Syncing app & public assets to ${SERVER_DIR}..."
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 \
+          mirror -R --ignore-time --parallel=1 --no-perms --verbose=1 \
             --exclude '^vendor/' \
             --exclude '^\.ftp-' \
             --exclude '^storage/logs/.*\.log$' \
