@@ -60,6 +60,8 @@ jobs:
             echo "**/.git/**"
             echo "**/.gitignore"
             echo "**/node_modules/**"
+            echo "vendor/**"
+            echo ".ftp-vendor-lock.sha256"
             echo "storage/logs/*.log"
             echo "storage/framework/sessions/[!.]*"
             echo "storage/framework/cache/data/[!.]*"
@@ -77,7 +79,7 @@ jobs:
             echo "__FTP_EXCLUDE_EOF__"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Sync dist-infinityfree/htdocs via FTP
+      - name: Sync app & public assets via FTP
         if: steps.ftp.outputs.ready == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -88,5 +90,79 @@ jobs:
           security: loose
           local-dir: dist-infinityfree/htdocs/
           server-dir: ${{ secrets.FTP_SERVER_DIR || '/htdocs/' }}
+          state-name: .ftp-sync-app.json
           timeout: 60000
           exclude: ${{ steps.ftp.outputs.exclude }}
+
+      - name: Install lftp for batched vendor sync
+        if: steps.ftp.outputs.ready == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Sync vendor via lftp (parallel batches)
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f ~/.lftprc /tmp/vendor-lock.sha256' EXIT
+
+          SERVER="${FTP_SERVER:-ftpupload.net}"
+          PROTOCOL="${FTP_PROTOCOL:-ftp}"
+          SERVER_DIR="${FTP_SERVER_DIR:-/htdocs/}"
+          [[ "$SERVER_DIR" == */ ]] || SERVER_DIR="${SERVER_DIR}/"
+          [[ "$SERVER_DIR" == /* ]] || SERVER_DIR="/${SERVER_DIR}"
+
+          LOCAL_HASH="$(sha256sum dist-infinityfree/htdocs/composer.lock | awk '{print $1}')"
+          printf '%s\n' "$LOCAL_HASH" > /tmp/vendor-lock.sha256
+
+          {
+            echo "set cmd:fail-exit true"
+            echo "set net:max-retries 8"
+            echo "set net:reconnect-interval-base 5"
+            echo "set net:timeout 30"
+            echo "set ftp:passive-mode true"
+            if [ "$PROTOCOL" = "ftps" ] || [ "$PROTOCOL" = "ftps-legacy" ]; then
+              echo "set ftp:ssl-allow true"
+              echo "set ftp:ssl-force true"
+              echo "set ssl:verify-certificate false"
+            else
+              echo "set ftp:ssl-allow false"
+            fi
+          } > ~/.lftprc
+
+          export LFTP_PASSWORD="$FTP_PASSWORD"
+          REMOTE_HASH="$(lftp -u "$FTP_USERNAME" --env-password "$SERVER" -e "cat ${SERVER_DIR}.ftp-vendor-lock.sha256; bye" 2>/dev/null | tr -d '[:space:]' || true)"
+
+          if [ "$REMOTE_HASH" = "$LOCAL_HASH" ]; then
+            echo "vendor/ is already synced (composer.lock hash $LOCAL_HASH matches server)."
+            exit 0
+          fi
+
+          echo "Syncing vendor/ in 3 parallel batches (composer.lock hash: $LOCAL_HASH)..."
+
+          lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
+          set cmd:fail-exit false
+          mkdir ${SERVER_DIR}vendor
+          mkdir ${SERVER_DIR}vendor/laravel
+          mkdir ${SERVER_DIR}vendor/symfony
+          mkdir ${SERVER_DIR}vendor/nesbot
+          set cmd:fail-exit true
+          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/laravel ${SERVER_DIR}vendor/laravel
+          bye
+          EOF
+
+          lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
+          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/symfony ${SERVER_DIR}vendor/symfony
+          mirror -R --ignore-time --parallel=3 --no-perms dist-infinityfree/htdocs/vendor/nesbot ${SERVER_DIR}vendor/nesbot
+          bye
+          EOF
+
+          lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
+          mirror -R --ignore-time --parallel=3 --no-perms --exclude '^laravel/' --exclude '^symfony/' --exclude '^nesbot/' dist-infinityfree/htdocs/vendor ${SERVER_DIR}vendor
+          put /tmp/vendor-lock.sha256 -o ${SERVER_DIR}.ftp-vendor-lock.sha256
+          bye
+          EOF
