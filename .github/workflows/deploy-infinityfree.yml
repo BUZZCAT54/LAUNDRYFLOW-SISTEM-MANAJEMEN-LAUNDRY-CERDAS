@@ -95,9 +95,10 @@ jobs:
             echo "set net:max-retries 12"
             echo "set net:reconnect-interval-base 3"
             echo "set net:reconnect-interval-multiplier 1"
-            echo "set net:timeout 45"
+            echo "set net:timeout 120"
             echo "set ftp:passive-mode true"
             echo "set ftp:nop-interval 15"
+            echo "set xfer:use-temp-file no"
             if [ "$PROTOCOL" = "ftps" ] || [ "$PROTOCOL" = "ftps-legacy" ]; then
               echo "set ftp:ssl-allow true"
               echo "set ftp:ssl-force true"
@@ -116,7 +117,7 @@ jobs:
 
           echo "==> Syncing app & public assets to ${SERVER_DIR}..."
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --continue --ignore-time --parallel=2 --no-perms \
+          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 \
             --exclude '^vendor/' \
             --exclude '^\.ftp-' \
             --exclude '^storage/logs/.*\.log$' \
@@ -146,18 +147,18 @@ jobs:
           mkdir ${SERVER_DIR}vendor/symfony
           mkdir ${SERVER_DIR}vendor/nesbot
           set cmd:fail-exit true
-          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/laravel ${SERVER_DIR}vendor/laravel
+          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 dist-infinityfree/htdocs/vendor/laravel ${SERVER_DIR}vendor/laravel
           bye
           EOF
 
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/symfony ${SERVER_DIR}vendor/symfony
-          mirror -R --continue --ignore-time --parallel=2 --no-perms dist-infinityfree/htdocs/vendor/nesbot ${SERVER_DIR}vendor/nesbot
+          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 dist-infinityfree/htdocs/vendor/symfony ${SERVER_DIR}vendor/symfony
+          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 dist-infinityfree/htdocs/vendor/nesbot ${SERVER_DIR}vendor/nesbot
           bye
           EOF
 
           lftp -u "$FTP_USERNAME" --env-password "$SERVER" <<EOF
-          mirror -R --continue --ignore-time --parallel=2 --no-perms --exclude '^laravel/' --exclude '^symfony/' --exclude '^nesbot/' dist-infinityfree/htdocs/vendor ${SERVER_DIR}vendor
+          mirror -R --ignore-time --parallel=2 --no-perms --verbose=1 --exclude '^laravel/' --exclude '^symfony/' --exclude '^nesbot/' dist-infinityfree/htdocs/vendor ${SERVER_DIR}vendor
           put /tmp/vendor-lock.sha256 -o ${SERVER_DIR}.ftp-vendor-lock.sha256
           bye
           EOF
